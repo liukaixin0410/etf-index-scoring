@@ -1,0 +1,26 @@
+# ---- 本地数据库（CI 用 actions/cache 持久化，不入库；单文件已超 GitHub 100MB 限制）----
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+
+# ---- Node / 前端 ----
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
+.netlify/
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# ---- 本地工具/系统 ----
+.superpowers/
+.DS_Store
+*.log

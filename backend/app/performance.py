@@ -1,0 +1,116 @@
+# -*- coding: utf-8 -*-
+"""多周期历史回测：近 1~10 年年化收益率 + 区间价格分位（指数 / ETF 通用）。
+
+年化：(最新收盘 / N 年前最近交易日收盘) ^ (1/N) - 1；
+价格分位：最新收盘在该区间全部交易日收盘价中的百分位（含等于，绿低红高口径）。
+成立不足该年限（起点缺数超过 45 天）或样本不足（每年 ≥150 个交易日）时对应值置空。
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import List, Optional, Sequence, Tuple
+
+from sqlalchemy.orm import Session
+
+from . import models as M
+
+HORIZONS = list(range(1, 11))
+ANCHOR_TOLERANCE_DAYS = 45
+SAMPLES_PER_YEAR = 150
+
+
+def _shift_years(d: date, years: int) -> date:
+    """日历年相减（2/29 退回 2/28）。"""
+    try:
+        return d.replace(year=d.year - years)
+    except ValueError:
+        return d.replace(year=d.year - years, day=28)
+
+
+def multi_horizon_stats(rows: Sequence[Tuple[date, float]]) -> List[dict]:
+    """rows: 按日期升序的 (trade_date, close)。返回 1~10 年逐年统计。"""
+    out = [{
+        "years": n, "annual_return": None, "price_pctile": None,
+        "samples": 0, "proxy": False,
+    } for n in HORIZONS]
+    clean = [(d, float(c)) for d, c in rows if c is not None and float(c) > 0]
+    if len(clean) < 2:
+        return out
+
+    last_date, last_close = clean[-1]
+    dates = [d for d, _ in clean]
+    closes = [c for _, c in clean]
+
+    for i, n in enumerate(HORIZONS):
+        target = _shift_years(last_date, n)
+        # 日期升序，找 <= target 的最后一个交易日（二分）
+        lo, hi, anchor_idx = 0, len(dates) - 1, -1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if dates[mid] <= target:
+                anchor_idx = mid
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        if anchor_idx < 0:
+            continue
+        anchor_date, anchor_close = dates[anchor_idx], closes[anchor_idx]
+        if (target - anchor_date).days > ANCHOR_TOLERANCE_DAYS:
+            continue
+        window = closes[anchor_idx:]
+        out[i]["samples"] = len(window)
+        out[i]["annual_return"] = round(
+            (last_close / anchor_close) ** (1.0 / n) - 1.0, 4)
+        if len(window) >= n * SAMPLES_PER_YEAR:
+            out[i]["price_pctile"] = round(
+                sum(1 for c in window if c <= last_close) / len(window) * 100.0, 1)
+    return out
+
+
+def _index_proxy_map() -> dict:
+    """配置了 ann_proxy（美股上市长历史 ETF）的海外指数。"""
+    try:
+        from .config import INDEX_UNIVERSE
+        return {it["code"]: it.get("ann_proxy") for it in INDEX_UNIVERSE if it.get("ann_proxy")}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def index_performance(db: Session, code: str) -> Optional[dict]:
+    rows = (db.query(M.IndexDailyBar.trade_date, M.IndexDailyBar.close)
+            .filter_by(index_code=code)
+            .order_by(M.IndexDailyBar.trade_date).all())
+    if not rows:
+        return None
+    horizons = multi_horizon_stats(rows)
+
+    # 库内指数日线不足的年限：海外指数用已落库的 ann_proxy 年化（1/3/5/10）补齐
+    proxy = _index_proxy_map().get(code)
+    info = db.get(M.IndexInfo, code)
+    if proxy and info is not None:
+        for h in horizons:
+            if h["annual_return"] is not None or h["years"] not in (1, 3, 5, 10):
+                continue
+            v = getattr(info, f"ret_{h['years']}y", None)
+            if v is not None:
+                h["annual_return"] = round(float(v), 4)
+                h["proxy"] = True
+
+    return {
+        "as_of": rows[-1][0].isoformat(),
+        "horizons": horizons,
+        "proxy_note": "部分长周期年化以同源美股 ETF 近似" if proxy else None,
+    }
+
+
+def etf_performance(db: Session, code: str) -> Optional[dict]:
+    rows = (db.query(M.EtfDailyBar.trade_date, M.EtfDailyBar.close)
+            .filter_by(etf_code=code)
+            .order_by(M.EtfDailyBar.trade_date).all())
+    if not rows:
+        return None
+    return {
+        "as_of": rows[-1][0].isoformat(),
+        "horizons": multi_horizon_stats(rows),
+        "proxy_note": None,
+    }

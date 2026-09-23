@@ -1,0 +1,82 @@
+import type {
+  TopResponse, IndexDetail, EtfDetail, SearchResponse, AboutResponse,
+} from './types'
+
+// 开发环境走 vite proxy（/api → FastAPI）；生产静态部署可用 VITE_API_BASE 指向后端
+const API_BASE = import.meta.env.VITE_API_BASE || ''
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${url}`)
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`请求失败 ${res.status}: ${text || res.statusText}`)
+  }
+  return (await res.json()) as T
+}
+
+export interface TopParams {
+  view?: 'index' | 'etf' | 'compare'
+  strategy?: string
+  orderBy?: string
+  orderDir?: 'asc' | 'desc'
+  limit?: number
+}
+
+export function fetchTop(params: TopParams = {}): Promise<TopResponse> {
+  const q = new URLSearchParams()
+  if (params.view) q.set('view', params.view)
+  if (params.strategy) q.set('strategy', params.strategy)
+  if (params.orderBy) q.set('order_by', params.orderBy)
+  if (params.orderDir) q.set('order_dir', params.orderDir)
+  if (params.limit) q.set('limit', String(params.limit))
+  return getJson<TopResponse>(`/api/top?${q.toString()}`)
+}
+
+export function fetchIndexDetail(code: string): Promise<IndexDetail> {
+  return getJson<IndexDetail>(`/api/index/${encodeURIComponent(code)}`)
+}
+
+export function fetchEtfDetail(code: string): Promise<EtfDetail> {
+  return getJson<EtfDetail>(`/api/etf/${encodeURIComponent(code)}`)
+}
+
+let _searchBase: Promise<TopResponse> | null = null
+
+function staticSearch(q: string): Promise<SearchResponse> {
+  if (!_searchBase) {
+    _searchBase = fetchTop({ view: 'compare', strategy: 'all', limit: 2000 })
+  }
+  return _searchBase.then((top) => {
+    const kw = q.trim().toLowerCase()
+    const hit = (name: string, code: string) =>
+      name.includes(q.trim()) || code.toLowerCase().includes(kw)
+    return {
+      q,
+      indexes: top.indexes
+        .filter((x) => hit(x.index_name, x.index_code))
+        .slice(0, 10)
+        .map((x) => ({
+          type: 'index' as const, code: x.index_code, name: x.index_name,
+          sub: [x.market, x.index_type].filter(Boolean).join(' '),
+          score: x.total_score, quadrant: x.quadrant_signal, quadrant_color: x.quadrant_color,
+        })),
+      etfs: top.etfs
+        .filter((x) => hit(x.etf_name, x.etf_code))
+        .slice(0, 10)
+        .map((x) => ({
+          type: 'etf' as const, code: x.etf_code, name: x.etf_name,
+          sub: [x.index_name, x.etf_code].filter(Boolean).join(' '),
+          score: x.etf_total_score, quadrant: x.strategy_quadrant, quadrant_color: x.quadrant_color,
+        })),
+    }
+  })
+}
+
+export function fetchSearch(q: string): Promise<SearchResponse> {
+  return getJson<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}`)
+    .catch(() => staticSearch(q))
+}
+
+export function fetchAbout(): Promise<AboutResponse> {
+  return getJson<AboutResponse>('/api/about')
+}

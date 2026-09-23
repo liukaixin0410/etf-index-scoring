@@ -1,0 +1,798 @@
+# ====================================================================
+# ETF 智能评分系统 · 全量配置（v5.4.2）
+# 所有权重/阈值均在此维护，代码不硬编码。
+# 评分规则依据：docs/ETF评分体系v5.4.1规则.md + v5.4.2 降级决策
+# ====================================================================
+
+data_source:
+  provider: akshare
+  request_sleep: [0.3, 1.0]      # 每次请求随机间隔（秒）
+  retry: 2
+
+# --------------------------------------------------------------------
+# 指数候选池种子（第零层发现机制之外，系统启动即评分的核心指数）
+# 代码规范：
+#   sina_cn  : 新浪A股指数，如 sh000300
+#   sina_hk  : 新浪港股指数，如 HSTECH
+#   sina_us  : 新浪美股指数，如 .NDX
+#   lg_name  : 乐咕乐股估值历史所用名称（可能为空）
+# --------------------------------------------------------------------
+index_universe:
+  # ---- A股（105）----
+  - { code: "sh000510", name: "中证A500", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000510" }
+  - { code: "csi931071", name: "人工智能", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931071" }
+  - { code: "sz980092", name: "自由现金流", market: "A股", type: "宽基价值型", asset_class: "defensive", sina_cn: "sz980092", cni_code: "980092" }
+  - { code: "sh000300", name: "沪深300", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000300", lg_name: "沪深300" }
+  - { code: "sh000905", name: "中证500", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000905", lg_name: "中证500" }
+  - { code: "sz399006", name: "创业板指", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399006", cni_code: "399006" }
+  - { code: "sh000819", name: "有色金属", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sh000819" }
+  - { code: "sh000681", name: "科创价格", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000681" }
+  - { code: "sh000688", name: "科创50", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000688" }
+  - { code: "csiH30269", name: "红利低波", market: "A股", type: "宽基价值型", asset_class: "defensive", csindex_code: "H30269" }
+  - { code: "csi932000", name: "中证2000", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "932000" }
+  - { code: "sz399975", name: "证券公司", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sz399975" }
+  - { code: "sh000852", name: "中证1000", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000852", lg_name: "中证1000" }
+  - { code: "csi930050", name: "中证A50", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "930050" }
+  - { code: "csiH30590", name: "机器人", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "H30590" }
+  - { code: "csiH30199", name: "电力指数", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "H30199" }
+  - { code: "csi931643", name: "科创创业50", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931643" }
+  - { code: "csi931151", name: "光伏产业", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931151" }
+  - { code: "sh000903", name: "中证A100", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000903", lg_name: "中证100" }
+  - { code: "sh000698", name: "科创100", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000698" }
+  - { code: "sh000016", name: "上证50", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000016", lg_name: "上证50" }
+  - { code: "csi931946", name: "畜牧养殖", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "931946" }
+  - { code: "csi931752", name: "工程机械主题", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "931752" }
+  - { code: "csi930997", name: "新能源车", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "930997" }
+  - { code: "csi931719", name: "CS电池", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931719" }
+  - { code: "sz399673", name: "创业板50", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399673", cni_code: "399673", lg_name: "创业板50" }
+  - { code: "sz399439", name: "国证油气", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sz399439", cni_code: "399439" }
+  - { code: "sh950162", name: "科创芯片设计", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh950162" }
+  - { code: "sh000813", name: "细分化工", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sh000813" }
+  - { code: "sh000699", name: "科创200", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000699" }
+  - { code: "sh000132", name: "上证100", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000132" }
+  - { code: "sz399986", name: "中证银行", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sz399986" }
+  - { code: "sh000685", name: "科创芯片", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000685" }
+  - { code: "csi930632", name: "CS稀金属", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "930632" }
+  - { code: "sz399266", name: "创新能源", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399266", cni_code: "399266" }
+  - { code: "sh000010", name: "上证180", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000010", lg_name: "上证180" }
+  - { code: "sh000001", name: "上证指数", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000001" }
+  - { code: "csi932726", name: "粮食产业", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "932726" }
+  - { code: "csi931855", name: "通用航空", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931855" }
+  - { code: "csiH30217", name: "医疗器械", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "H30217" }
+  - { code: "csi931728", name: "食品主题", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "931728" }
+  - { code: "csi930986", name: "金融科技", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "930986" }
+  - { code: "csi931897", name: "绿色电力", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "931897" }
+  - { code: "csi931755", name: "SEEE碳中和", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931755" }
+  - { code: "csi931687", name: "证券时报价值100", market: "A股", type: "周期行业型", asset_class: "defensive", csindex_code: "931687" }
+  - { code: "csi931494", name: "消费电子", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931494" }
+  - { code: "sz983023", name: "深港通医药卫生", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz983023", cni_code: "983023" }
+  - { code: "sh000941", name: "新能源", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000941" }
+  - { code: "csi931468", name: "红利质量", market: "A股", type: "宽基价值型", asset_class: "defensive", csindex_code: "931468" }
+  - { code: "csi931152", name: "CS创新药", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931152" }
+  - { code: "sh000922", name: "中证红利", market: "A股", type: "宽基价值型", asset_class: "defensive", sina_cn: "sh000922" }
+  - { code: "csiH30597", name: "新材料", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "H30597" }
+  - { code: "csiH30202", name: "软件指数", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "H30202" }
+  - { code: "csiH30178", name: "医疗保健", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "H30178" }
+  - { code: "csiH30007", name: "芯片产业", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "H30007" }
+  - { code: "csi931582", name: "数字经济", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931582" }
+  - { code: "csi931555", name: "新能电池", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931555" }
+  - { code: "csi931238", name: "SSH黄金股票", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "931238" }
+  - { code: "csi930697", name: "家用电器", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "930697" }
+  - code: "MSCIINA"
+    name: "MSCIA股国际通"
+    market: "A股"
+    type: "宽基价值型"
+    asset_class: "risk"
+    proxy_etf: "515160"
+    full_name: "MSCI中国A股国际通指数"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      MSCI中国A股国际通指数由明晟（MSCI）编制，覆盖互联互通机制下国际投资者可投资的沪深市场大中型A股，按自由流通市值加权，反映国际资金可参与的A股整体表现，每季度调整一次。
+    publisher: "明晟（MSCI）"
+  - { code: "szCN5082", name: "国证航天", market: "A股", type: "成长科技型", asset_class: "risk", cni_code: "CN5082" }
+  - { code: "sz399989", name: "中证医疗", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399989" }
+  - { code: "sz399019", name: "创业200", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399019", cni_code: "399019" }
+  - { code: "sh990001", name: "中华半导体芯片", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh990001" }
+  - { code: "sh950085", name: "沪物联网", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh950085" }
+  - { code: "sh000977", name: "内地低碳", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000977" }
+  - { code: "sh000949", name: "中证农业", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sh000949" }
+  - { code: "csi931743", name: "半导体材料设备", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931743" }
+  - { code: "csi931594", name: "卫星产业", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931594" }
+  - { code: "csi931470", name: "SHS云计算", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931470" }
+  - { code: "csi930903", name: "中证A股", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "930903" }
+  - { code: "csi930851", name: "云计算", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "930851" }
+  - { code: "csi930625", name: "SHS互联网", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "930625" }
+  - { code: "csi930601", name: "中证软件", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "930601" }
+  - code: "MSCIA50"
+    name: "MSCI中国A50"
+    market: "A股"
+    type: "宽基价值型"
+    asset_class: "risk"
+    proxy_etf: "560050"
+    full_name: "MSCI中国A50互联互通指数"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      MSCI中国A50互联互通指数由明晟（MSCI）编制，从MSCI中国A股指数的11个GICS行业中各选取自由流通市值最大且可通过互联互通投资的龙头股票，合计50只，行业中性化设计以均衡反映A股核心资产表现，每季度调整一次。
+    publisher: "明晟（MSCI）"
+  - { code: "szCN5075", name: "国证信创", market: "A股", type: "宽基价值型", asset_class: "risk", cni_code: "CN5075" }
+  - { code: "sz983031", name: "深港通公用事业", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sz983031", cni_code: "983031" }
+  - { code: "sz399967", name: "中证军工", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399967" }
+  - { code: "sh000992", name: "金融地产", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sh000992" }
+  - { code: "sh000919", name: "300价值", market: "A股", type: "宽基价值型", asset_class: "defensive", sina_cn: "sh000919" }
+  - { code: "sh000906", name: "中证800", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000906", lg_name: "中证800" }
+  - { code: "sh000861", name: "央企创新", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sh000861" }
+  - { code: "sh000825", name: "央企红利", market: "A股", type: "宽基价值型", asset_class: "defensive", sina_cn: "sh000825" }
+  - { code: "sh000690", name: "科创成长", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000690" }
+  - { code: "sh000683", name: "科创生物", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sh000683" }
+  - { code: "sh000126", name: "消费50", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sh000126" }
+  - { code: "csi932391", name: "科创创业生物医药", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "932391" }
+  - { code: "csi931994", name: "电网设备主题", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931994" }
+  - { code: "csi931495", name: "工业互联", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "931495" }
+  - { code: "csi931469", name: "云计算50", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931469" }
+  - { code: "csi931463", name: "300 ESG", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "931463" }
+  - { code: "csi931409", name: "SHS创新药", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931409" }
+  - { code: "csi931087", name: "科技龙头", market: "A股", type: "成长科技型", asset_class: "risk", csindex_code: "931087" }
+  - { code: "csi930641", name: "中证中药", market: "A股", type: "宽基价值型", asset_class: "risk", csindex_code: "930641" }
+  - { code: "csi930598", name: "稀土产业", market: "A股", type: "周期行业型", asset_class: "risk", csindex_code: "930598" }
+  - { code: "sz399998", name: "中证煤炭", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sz399998" }
+  - { code: "sz399997", name: "中证白酒", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sz399997" }
+  - { code: "sz399971", name: "中证传媒", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399971" }
+  - { code: "sz399808", name: "中证新能", market: "A股", type: "成长科技型", asset_class: "risk", sina_cn: "sz399808" }
+  - { code: "sz399330", name: "深证100", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sz399330", cni_code: "399330", lg_name: "深证100" }
+  - { code: "sz399303", name: "国证2000", market: "A股", type: "宽基价值型", asset_class: "risk", sina_cn: "sz399303", cni_code: "399303" }
+  - { code: "sh000933", name: "中证医药", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sh000933" }
+  - { code: "sh000932", name: "中证消费", market: "A股", type: "周期行业型", asset_class: "risk", sina_cn: "sh000932" }
+  - { code: "sh000015", name: "上证红利", market: "A股", type: "宽基价值型", asset_class: "defensive", sina_cn: "sh000015", lg_name: "上证红利" }
+  - { code: "sh000012", name: "国债指数", market: "A股", type: "宽基价值型", asset_class: "defensive", sina_cn: "sh000012" }
+  # ---- 港股（34）----
+  - { code: "csi931573", name: "港股通科技", market: "港股", type: "海外成长型", asset_class: "risk", csindex_code: "931573" }
+  - { code: "csi931637", name: "港股通互联网", market: "港股", type: "海外成长型", asset_class: "risk", csindex_code: "931637" }
+  - { code: "csi930914", name: "港股通高股息", market: "港股", type: "海外价值型", asset_class: "defensive", csindex_code: "930914" }
+  - code: "HSTECH"
+    name: "恒生科技"
+    market: "港股"
+    type: "海外成长型"
+    asset_class: "risk"
+    sina_hk: "HSTECH"
+    full_name: "恒生科技指数"
+    base_date: "2014-12-31"
+    base_point: "5000"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生科技指数由恒生指数有限公司编制，基日为2014年12月31日、基点5000点，追踪与科技主题高度相关的香港上市公司，涵盖网络、金融科技、数码、电子商贸及互联网服务等板块。样本按市值与成交活跃度筛选并设个股权重上限，每季度检讨一次。
+    publisher: "恒生指数有限公司"
+  - { code: "csi931250", name: "港股通创新药", market: "港股", type: "海外成长型", asset_class: "risk", csindex_code: "931250" }
+  - code: "HKBIO"
+    name: "恒生生物科技"
+    market: "港股"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "513280"
+    full_name: "恒生香港上市生物科技指数"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生香港上市生物科技指数由恒生指数有限公司编制，反映在香港上市的生物科技公司整体表现，选样范围涵盖药品、生物技术、医疗保健设备及服务等子行业，按市值加权并设个股权重上限，每季度检讨一次样本。
+    publisher: "恒生指数有限公司"
+  - { code: "csi930967", name: "港股通信息C", market: "港股", type: "海外成长型", asset_class: "risk", csindex_code: "930967" }
+  - { code: "csi932069", name: "港股通医疗主题", market: "港股", type: "海外成长型", asset_class: "risk", csindex_code: "932069" }
+  - { code: "csi931454", name: "港股通消费", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "931454" }
+  - code: "HKHTECH"
+    name: "恒生港股通科技"
+    market: "港股"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "159010"
+    full_name: "恒生港股通科技指数"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生港股通科技指数由恒生指数有限公司编制，从符合港股通资格的香港上市公司中选取科技主题相关股票，涵盖资讯科技、互联网、半导体、软件服务等板块，反映内地投资者可通过港股通投资的港股科技龙头表现，每季度检讨一次样本。
+    publisher: "恒生指数有限公司"
+  - code: "HKHKPT"
+    name: "恒生港股通"
+    market: "港股"
+    type: "海外价值型"
+    asset_class: "risk"
+    proxy_etf: "520940"
+    full_name: "恒生港股通指数"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生港股通指数由恒生指数有限公司编制，反映可通过港股通投资的香港上市证券整体表现。选样范围为符合港股通资格的香港上市公司股票，按流通市值加权计算并设个股权重上限，每季度进行一次样本检讨。
+    publisher: "恒生指数有限公司"
+  - { code: "csi931239", name: "港股通汽车", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "931239" }
+  - { code: "csi930931", name: "港股通50", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "930931" }
+  - { code: "csiH30455", name: "沪港深500", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "H30455" }
+  - code: "HSI"
+    name: "恒生指数"
+    market: "港股"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_hk: "HSI"
+    full_name: "恒生指数"
+    base_date: "1964-07-31"
+    base_point: "100"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生指数由恒生指数有限公司编制，基日为1964年7月31日、基点100点，是香港股票市场最具代表性的指标，反映在香港联合交易所上市的大型公司整体表现。样本经流通市值调整、行业平衡与成交额筛选，按流通市值加权并设个股权重上限，每季度检讨一次。
+    publisher: "恒生指数有限公司"
+  - code: "HKLOWVOL"
+    name: "港股通低波红利"
+    market: "港股"
+    type: "海外价值型"
+    asset_class: "defensive"
+    proxy_etf: "159117"
+    full_name: "标普港股通低波红利指数"
+    rebalance_freq: "每年调整一次样本"
+    methodology: |-
+      标普港股通低波红利指数由标普道琼斯指数公司编制，从港股通合资格港股中选取股息率高、价格波动低的股票作为样本，采用低波动与高股息双重筛选并按股息加权，每年调整一次，旨在获取稳定的股息收入。
+    publisher: "标普道琼斯指数公司"
+  - code: "HKAUTO"
+    name: "恒生港股通汽车"
+    market: "港股"
+    type: "海外价值型"
+    asset_class: "risk"
+    proxy_etf: "159121"
+    full_name: "恒生港股通新经济汽车产业相关指数"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生港股通汽车主题指数由恒生指数有限公司编制，从符合港股通资格的香港上市公司中选取汽车及汽车零部件、新能源车产业链相关股票，反映内地投资者可投资的港股汽车产业表现，按市值加权，每季度检讨一次样本。
+    publisher: "恒生指数有限公司"
+  - { code: "shCESHKB", name: "中华香港生物科技", market: "港股", type: "海外成长型", asset_class: "risk", csindex_code: "CESHKB" }
+  - { code: "csi931233", name: "港股通央企红利", market: "港股", type: "海外价值型", asset_class: "defensive", csindex_code: "931233" }
+  - code: "HSCEI"
+    name: "恒生国企"
+    market: "港股"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_hk: "HSCEI"
+    full_name: "恒生中国企业指数"
+    base_date: "2000-01-03"
+    base_point: "2000"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生中国企业指数（H股指数）由恒生指数有限公司编制，基日为2000年1月3日、基点2000点，反映在香港上市的内地企业中市值最大、成交最活跃的大型股票表现，涵盖H股、红筹股及内地民营企业等，按流通市值加权并设个股权重上限，每季度检讨一次样本。
+    publisher: "恒生指数有限公司"
+  - code: "HKCON"
+    name: "恒生消费"
+    market: "港股"
+    type: "海外价值型"
+    asset_class: "risk"
+    proxy_etf: "513970"
+    ann_proxy: "CHIQ"
+    full_name: "恒生消费指数"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生消费主题指数由恒生指数有限公司编制，反映在香港上市的消费行业公司整体表现，选样范围涵盖必需性消费与非必需性消费板块，包括食品饮料、家电、零售、服装、汽车等，按市值加权，每季度检讨一次样本。
+    publisher: "恒生指数有限公司"
+  - { code: "csiH11146", name: "港股通内地金融", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "H11146" }
+  - { code: "csi931722", name: "国新港股通央企红利", market: "港股", type: "海外价值型", asset_class: "defensive", csindex_code: "931722" }
+  - code: "HKMED"
+    name: "恒生医疗保健"
+    market: "港股"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "513060"
+    full_name: "恒生医疗保健指数"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生医疗保健指数由恒生指数有限公司编制，反映在香港上市的医疗保健行业公司整体表现，选样范围涵盖药品、生物科技、医疗设备、医疗服务及保险等板块，按市值加权并设个股权重上限，每季度检讨一次样本。
+    publisher: "恒生指数有限公司"
+  - code: "HKINT"
+    name: "恒生互联网"
+    market: "港股"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "513330"
+    full_name: "恒生互联网科技业指数"
+    rebalance_freq: "每季度检讨一次样本"
+    methodology: |-
+      恒生互联网科技业指数由恒生指数有限公司编制，反映在香港上市的互联网与科技服务业公司整体表现，选样范围涵盖电子商务、社交平台、网络游戏、云服务及线上娱乐等板块，按市值加权，每季度检讨一次样本。
+    publisher: "恒生指数有限公司"
+  - { code: "shCESHKM", name: "中华香港内地指数", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "CESHKM" }
+  - { code: "csi931574", name: "港股科技", market: "港股", type: "海外成长型", asset_class: "risk", csindex_code: "931574" }
+  - { code: "csi931395", name: "沪港深300", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "931395" }
+  - { code: "shCES100", name: "中华港股通精选100", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "CES100" }
+  - { code: "csiH50069", name: "港股通", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "H50069" }
+  - { code: "csiH30106", name: "港股通金融服务", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "H30106" }
+  - { code: "csi931024", name: "港股通非银", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "931024" }
+  - { code: "csi930957", name: "港股通中国100", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "930957" }
+  - { code: "csi930709", name: "香港证券", market: "港股", type: "海外价值型", asset_class: "risk", csindex_code: "930709" }
+  # ---- 美股（7）----
+  - code: "NDX"
+    name: "纳指100"
+    market: "美股"
+    type: "海外成长型"
+    asset_class: "risk"
+    sina_us: ".NDX"
+    full_name: "纳斯达克100指数"
+    base_date: "1985-01-31"
+    base_point: "125"
+    rebalance_freq: "每年12月年度重组、每季度调整"
+    methodology: |-
+      纳斯达克100指数由纳斯达克交易所编制，基日为1985年1月31日、基点125点，选取在纳斯达克上市的100家最大非金融公司，按修正市值加权并设个股权重上限，涵盖科技、消费、医疗等行业龙头，每年12月年度重组、每季度调整样本。
+    publisher: "纳斯达克交易所（Nasdaq）"
+  - code: "SPX"
+    name: "标普500"
+    market: "美股"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_us: ".INX"
+    full_name: "标普500指数"
+    base_date: "1941-1943"
+    base_point: "10"
+    rebalance_freq: "按季度调整、年度重组"
+    methodology: |-
+      标普500指数由标普道琼斯指数公司编制，基期为1941-1943年、基点10点，覆盖美国约500家市值最大、流动性最好的上市公司，按自由流通市值加权，是美国大盘股市场最具代表性的指标，按季度调整股份变动并定期重组。
+    publisher: "标普道琼斯指数公司（S&P DJI）"
+  - code: "USAMS"
+    name: "MSCI美国50"
+    market: "美股"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "513850"
+    full_name: "MSCI美国50指数"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      MSCI美国50指数由明晟（MSCI）编制，从美国大盘股中选取规模最大、行业代表性最强的50只龙头股票，按自由流通市值加权，反映美国核心资产表现，每季度调整一次。
+    publisher: "明晟（MSCI）"
+  - code: "XBI"
+    name: "标普生物科技"
+    market: "美股"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "159502"
+    ann_proxy: "XBI"
+    full_name: "标普生物科技精选行业指数"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      标普生物科技精选行业指数由标普道琼斯指数公司编制，选自标普全市场指数中的生物科技子行业公司，采用等权重方式，反映美国生物科技板块中小公司整体表现，每季度调整一次。
+    publisher: "标普道琼斯指数公司"
+  - code: "NBI"
+    name: "纳指生物科技"
+    market: "美股"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "513290"
+    ann_proxy: "IBB"
+    full_name: "纳斯达克生物科技指数"
+    rebalance_freq: "每年调整一次样本"
+    methodology: |-
+      纳斯达克生物科技指数由纳斯达克交易所编制，选取在纳斯达克上市的生物科技与制药公司，按市值加权并设权重上限，反映美国生物科技行业整体表现，每年调整一次。
+    publisher: "纳斯达克交易所"
+  - code: "DJI"
+    name: "道琼斯"
+    market: "美股"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_us: ".DJI"
+    full_name: "道琼斯工业平均指数"
+    base_date: "1896-05-26"
+    rebalance_freq: "随成分股变动不定期调整"
+    methodology: |-
+      道琼斯工业平均指数由道琼斯公司（现属标普道琼斯指数公司）于1896年创立，选取美国30家最具代表性的大型蓝筹公司，采用价格加权法计算（股价越高权重越大），是历史最悠久、知名度最高的美国股指之一，样本随公司并购、退市等变动不定期调整。
+    publisher: "标普道琼斯指数公司（S&P DJI）"
+  - code: "IXIC"
+    name: "纳斯达克综合"
+    market: "美股"
+    type: "海外成长型"
+    asset_class: "risk"
+    sina_us: ".IXIC"
+    full_name: "纳斯达克综合指数"
+    base_date: "1971-02-05"
+    base_point: "100"
+    rebalance_freq: "随上市状态动态调整"
+    methodology: |-
+      纳斯达克综合指数由纳斯达克交易所编制，基日为1971年2月5日、基点100点，覆盖在纳斯达克上市的全部本国与外国公司（超过3000只），按市值加权计算，因科技股权重高而成为美国科技成长股的代表性指标，样本随上市/退市动态调整。
+    publisher: "纳斯达克交易所（Nasdaq）"
+  # ---- 海外（16）----
+  - { code: "csiH11158", name: "中国主要消费", market: "海外", type: "海外价值型", asset_class: "risk", csindex_code: "H11158" }
+  - { code: "csi931898", name: "全球智能汽车", market: "海外", type: "海外成长型", asset_class: "risk", csindex_code: "931898" }
+  - code: "JP225"
+    name: "日经225"
+    market: "海外"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_global: "日经225指数"
+    ann_proxy: "EWJ"
+    full_name: "日经225平均指数"
+    base_date: "1949-05-16"
+    rebalance_freq: "每年定期审核（10月）"
+    methodology: |-
+      日经225平均指数由日本经济新闻社编制，选取东京证券交易所主板上市的225只最具代表性蓝筹股，采用道式修正平均法（价格加权）计算，是日本股票市场最知名的指标，样本每年定期审核，兼顾行业均衡与流动性。
+    publisher: "日本经济新闻社（Nikkei Inc.）"
+  - { code: "csiH11156", name: "中国可选消费", market: "海外", type: "海外价值型", asset_class: "risk", csindex_code: "H11156" }
+  - { code: "csi930604", name: "中国互联网30", market: "海外", type: "海外成长型", asset_class: "risk", csindex_code: "930604" }
+  - code: "SPOG"
+    name: "标普油气勘探"
+    market: "海外"
+    type: "海外价值型"
+    asset_class: "risk"
+    proxy_etf: "513350"
+    ann_proxy: "XOP"
+    full_name: "标普石油天然气勘探与生产精选行业指数"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      标普石油天然气勘探与生产精选行业指数由标普道琼斯指数公司编制，选自标普全市场指数中的石油天然气勘探与生产子行业公司，采用等权重方式以突出中小公司弹性，每季度调整一次。
+    publisher: "标普道琼斯指数公司"
+  - code: "SEATECH"
+    name: "泛东南亚科技"
+    market: "海外"
+    type: "海外成长型"
+    asset_class: "risk"
+    proxy_etf: "513730"
+    full_name: "新交所泛东南亚科技指数"
+    rebalance_freq: "每半年调整一次样本"
+    methodology: |-
+      新交所泛东南亚科技指数由新加坡交易所编制，覆盖新加坡、马来西亚、泰国、印尼、越南等东南亚市场上市的科技龙头公司，按自由流通市值加权，反映东南亚数字经济与科技产业表现，每半年调整一次。
+    publisher: "新加坡交易所（SGX）"
+  - code: "KSA"
+    name: "富时沙特"
+    market: "海外"
+    type: "海外价值型"
+    asset_class: "risk"
+    proxy_etf: "159329"
+    ann_proxy: "KSA"
+    full_name: "富时沙特阿拉伯指数"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      富时沙特阿拉伯指数由富时罗素编制，覆盖沙特证券交易所上市的大中型公司，按自由流通市值加权，反映沙特股票市场整体表现，每季度调整一次。
+    publisher: "富时罗素（FTSE Russell）"
+  - code: "GDAXI"
+    name: "德国DAX"
+    market: "海外"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_global: "德国DAX 30种股价指数"
+    ann_proxy: "EWG"
+    full_name: "德国DAX指数"
+    base_date: "1987-12-31"
+    base_point: "1000"
+    rebalance_freq: "每年9月定期调整"
+    methodology: |-
+      德国DAX指数由德意志交易所集团编制，基日为1987年12月31日、基点1000点，选取在法兰克福交易所上市的40家（原30家）最大蓝筹公司，按自由流通市值加权，是德国股票市场的核心指标，每年9月定期调整样本。
+    publisher: "德意志交易所集团（Deutsche Börse）"
+  - code: "BVSP"
+    name: "巴西BOVESPA"
+    market: "海外"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_global: "巴西BOVESPA股票指数"
+    ann_proxy: "EWZ"
+    full_name: "圣保罗BOVESPA指数"
+    base_date: "1968"
+    base_point: "100"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      圣保罗BOVESPA指数由巴西B3证券交易所编制，基期为1968年、基点100点，覆盖在圣保罗交易所上市的主要股票，按可流通股数加权计算，是拉美地区最具代表性的股票市场指标，每季度调整一次样本。
+    publisher: "巴西B3证券交易所（B3 S.A.）"
+  - { code: "sh000500", name: "内地企业", market: "海外", type: "海外价值型", asset_class: "risk", csindex_code: "000500" }
+  - { code: "csiH30533", name: "中国互联网50", market: "海外", type: "海外成长型", asset_class: "risk", csindex_code: "H30533" }
+  - { code: "csi931790", name: "中韩半导体", market: "海外", type: "海外成长型", asset_class: "risk", csindex_code: "931790" }
+  - { code: "csi931456", name: "中国教育", market: "海外", type: "海外价值型", asset_class: "risk", csindex_code: "931456" }
+  - { code: "csi930796", name: "全球中国互联网", market: "海外", type: "海外成长型", asset_class: "risk", csindex_code: "930796" }
+  - code: "FCHI"
+    name: "法国CAC40"
+    market: "海外"
+    type: "海外价值型"
+    asset_class: "risk"
+    sina_global: "法CAC40指数"
+    ann_proxy: "EWQ"
+    full_name: "法国CAC40指数"
+    base_date: "1987-12-31"
+    base_point: "1000"
+    rebalance_freq: "每季度调整一次样本"
+    methodology: |-
+      法国CAC40指数由泛欧交易所（Euronext Paris）编制，基日为1987年12月31日、基点1000点，选取在巴黎交易所上市的40家最大蓝筹公司，按自由流通市值加权，代表法国股票市场整体表现，每季度调整一次样本。
+    publisher: "泛欧交易所（Euronext）"
+
+# 海外指数 Top10 成分股静态表（免费源无接口，季度手工更新）；未配置则前端显示"数据不可用"
+overseas_components: {}
+
+# --------------------------------------------------------------------
+# 纵向自身状态分：五大类型维度权重档案（合计 100%）
+# --------------------------------------------------------------------
+type_profiles:
+  宽基价值型: { valuation: 0.45, tech: 0.25, fund: 0.20, macro: 0.10 }
+  成长科技型: { valuation: 0.25, tech: 0.40, fund: 0.20, macro: 0.15 }
+  周期行业型: { valuation: 0.30, tech: 0.35, fund: 0.25, macro: 0.10 }
+  海外价值型: { valuation: 0.15, tech: 0.45, fund: 0.20, macro: 0.20 }
+  海外成长型: { valuation: 0.15, tech: 0.45, fund: 0.20, macro: 0.20 }
+
+# --------------------------------------------------------------------
+# 估值面
+# --------------------------------------------------------------------
+valuation:
+  # 通用子指标权重（A股宽基全量使用；缺失时按规则重分配）
+  base_weights:
+    price_percentile: 0.30     # 价格历史分位（三市场通用）
+    pe_percentile: 0.20        # PE 历史分位
+    pb_percentile: 0.20        # PB 历史分位
+    dividend_percentile: 0.15  # 股息率分位
+    erp: 0.15                  # 股债风险溢价
+  # 仅价值+周期启用股息率
+  dividend_types: ["宽基价值型", "周期行业型"]
+  # 分类型适配（覆盖 base_weights；不可得指标自动剔除后重归一化）
+  type_adaptation:
+    成长科技型:  # PE 剔除，价格分位上调；PS 免费源不可得，权重并入价格分位
+      price_percentile: 0.60
+      pb_percentile: 0.20
+      erp: 0.20
+    周期行业型:  # PB 为主；PE 反向解读（low_pe_trap: true）
+      base_pb_weight: 0.35
+      low_pe_trap: true        # 周期股 PE 分位反向：低 PE 不给高分
+    海外价值型:  # 远期PE/PEG 免费源不可得，权重并入 价格分位/趋势偏离/ERP
+      price_percentile: 0.40
+      trend_deviation: 0.30    # 价格相对长期均线/趋势的偏离（越低越便宜）
+      erp: 0.30
+    海外成长型:
+      price_percentile: 0.35
+      trend_deviation: 0.35
+      erp: 0.30
+  history_years: 10            # 历史分位窗口，不足时降级 5/3 年
+  pe_lg_supported_only: true   # 乐咕仅覆盖主要宽基，行业指数自动降级价格分位
+
+# --------------------------------------------------------------------
+# 技术面
+# --------------------------------------------------------------------
+technical:
+  weights:
+    ma_system: 0.30            # 20/60/120/250 均线多头排列
+    momentum: 0.30             # 20/60/120 日涨跌幅同市场相对排名
+    volume_price: 0.20         # 量价配合
+    volatility_drawdown: 0.20  # 波动率/最大回撤
+  ma_windows: [20, 60, 120, 250]
+  momentum_windows: [20, 60, 120]
+  vol_penalty:                 # 近20日年化波动率惩罚
+    - { above: 0.60, multiply: 0.70 }
+    - { above: 0.40, multiply: 0.85 }
+
+# --------------------------------------------------------------------
+# 资金面
+# --------------------------------------------------------------------
+fund_flow:
+  weights:
+    share_change: 0.50         # ETF 份额变化（结合价格方向）
+    turnover_trend: 0.30       # 成交额趋势
+    margin_balance: 0.20       # 融资余额（仅 A股）
+  margin_enabled_markets: ["A股"]
+  margin_warn_ratio: 0.15      # 融资余额占比 >15% 低分警示
+  share_snapshot_days: 20      # 份额快照自建窗口
+  # 上线初期历史不足时，份额子项权重按此比例转给成交额/主力资金
+  bootstrap_fallback: { turnover_trend: 0.6, main_inflow: 0.4 }
+  # 份额变化 × 价格方向 评分
+  share_price_matrix:
+    price_down_share_up: 90    # 底部信号
+    price_up_share_up: 50      # 追涨，中性
+    price_down_share_down: 25
+    price_up_share_down: 20
+  # 海外市场无份额历史时，share_change 权重转给 turnover_trend
+  overseas_redirect: { turnover_trend: 0.7, main_inflow: 0.3 }
+
+# --------------------------------------------------------------------
+# 宏观适配性
+# --------------------------------------------------------------------
+macro:
+  weights:
+    fx_trend: 0.40             # 汇率趋势（港/美）
+    us_yield: 0.35             # 美债利率变化（海外）
+    cn_erp_change: 0.30        # A股股债溢价变化
+  overseas_weight_keys: ["fx_trend", "us_yield"]
+  cn_weight_keys: ["cn_erp_change"]
+  # 恐慌指标调整（v5.4.2：A股 QVIX；港股恒生指数年化波动率；美股标普年化波动率）
+  panic:
+    threshold: 25              # QVIX > 25 或 年化波动率 > 25%
+    extreme_threshold: 30      # 极端恐慌（市场状态得分用）
+    multiply:
+      risk: 0.9                # 权益类
+      defensive: 1.1           # 避险资产（黄金/国债/红利低波）
+      neutral: 1.0
+
+# --------------------------------------------------------------------
+# 横向 · 全市场竞争力分（Percentile Rank）
+# --------------------------------------------------------------------
+horizontal:
+  weights:
+    valuation_rank: 0.30
+    excess_momentum_rank: 0.30
+    fund_inflow_rank: 0.25
+    risk_adj_return_rank: 0.15
+  benchmark:                   # 超额动量的市场基准
+    A股: "sh000300"
+    港股: "HSI"
+    美股: "SPX"
+  safety_gate:                 # 安全门槛（可叠加）
+    below_all_ma_multiply: 0.70    # 价格在 20/60/120 均线之下
+    drawdown_20d_above: 0.15
+    drawdown_multiply: 0.85
+
+# --------------------------------------------------------------------
+# 综合分合成
+# -------------------------------------------------------------------
+score_composition:
+  vertical_weight: 0.50
+  horizontal_weight: 0.50
+  etf_index_weight: 0.60       # ETF综合分 = 指数综合分×60% + 基金质量×40%
+  etf_quality_weight: 0.40
+
+# --------------------------------------------------------------------
+# 底层健康度（仅 A股执行；海外标注"不适用"）
+# --------------------------------------------------------------------
+health:
+  enabled_markets: ["A股"]
+  loss_ratio_threshold: 0.30   # 亏损公司占比 > 30%
+  pe_coverage_threshold: 0.60  # PE 有效覆盖率 < 60%
+  penalty_score: 15            # 综合分扣减
+  lock_quadrants: ["趋势投机", "双重回避"]
+  position_cap: 0.20
+  both_trigger_quadrant: "双重回避"
+  # 仅标注不扣分
+  flags:
+    top3_concentration: 0.40   # 前三大权重 >40% → 基金质量分 -5
+    industry_concentration: 0.60
+
+# --------------------------------------------------------------------
+# 确定性系数
+# --------------------------------------------------------------------
+certainty:
+  weights: { trend_consistency: 0.40, market_state: 0.30, win_rate: 0.30 }
+  # 趋势一致性得分（估值分位 × 技术趋势）
+  trend_consistency:
+    low_up: 100        # 低位(<30%)+上升
+    low_range: 70      # 低位+震荡/筑底
+    low_down: 40       # 低位+下降
+    mid_up: 80
+    mid_range: 60
+    mid_down: 40
+    high_up: 60
+    high_range_down: 20
+  valuation_low: 0.30
+  valuation_high: 0.70
+  # 市场状态得分
+  market_state:
+    bull_early: 90     # 站上120日均线
+    bull_mid: 80       # 所有均线之上
+    range: 60          # 均线之间反复
+    bear_late: 50      # 低位横盘缩量
+    bear_mid: 30       # 所有均线之下
+    panic: 20          # 恐慌指标极端 或 单周暴跌>8%
+  weekly_crash: 0.08
+  # 历史胜率代理
+  win_rate:
+    base: 60
+    bonus: { valuation_below_20: 20, tech_up: 15, inflow_positive: 15, macro_above_60: 10 }
+    cap: 100
+    floor: 20
+
+# --------------------------------------------------------------------
+# 策略分型（四象限）
+# --------------------------------------------------------------------
+strategy:
+  score_threshold: 65
+  certainty_threshold: 0.70
+  quadrants:
+    right_attack:  { min_score: 65, min_certainty: 0.70, name: "右侧进攻", position: "80-100%", color: "#22C55E" }
+    left_layout:   { min_score: 65, max_certainty: 0.70, name: "左侧布局", position: "10-20%",  color: "#3B82F6" }
+    trend_spec:    { max_score: 65, min_certainty: 0.70, name: "趋势投机", position: "20-30%",  color: "#F97316" }
+    double_avoid:  { max_score: 65, max_certainty: 0.70, name: "双重回避", position: "0%",      color: "#DC2626" }
+  # 估值-动量四象限信号
+  signals:
+    golden_window: { name: "黄金窗口", desc: "估值低+动量强", color_start: "#F59E0B", color_end: "#FCD34D" }
+    left_chance:   { name: "左侧机会", color: "#3B82F6" }
+    trend_chase:   { name: "趋势追高", color: "#F97316" }
+    double_warn:   { name: "双重警告", color: "#DC2626" }
+
+# --------------------------------------------------------------------
+# 买入时机分（独立逆向指标）
+# --------------------------------------------------------------------
+bargain:
+  weights: { safety_margin: 0.40, oversold: 0.30, bottom_capital: 0.30 }
+  grades:
+    - { min: 70, label: "极佳买入时机", advice: "越跌越买，分批建仓" }
+    - { min: 55, label: "良好买入时机", advice: "可分批布局" }
+    - { min: 40, label: "中性", advice: "观望" }
+    - { min: 0,  label: "不佳", advice: "暂不介入" }
+
+# --------------------------------------------------------------------
+# ETF 基金质量分
+# --------------------------------------------------------------------
+etf_quality:
+  weights:
+    scale: 0.18
+    liquidity: 0.15
+    premium: 0.12
+    tracking_error: 0.12
+    share_change: 0.12
+    fee_rate: 0.08
+    age: 0.05
+    spread: 0.06
+    institutional: 0.06
+    t0_volatility: 0.06
+  institutional_missing_score: 50   # 机构持有比例无免费源：置中性
+  fee_missing_action: redistribute  # 费率获取失败：权重重分配
+  scale_rules:
+    zero_below_yi: 0.5             # <5000万 → 0分
+    low_below_yi: 2.0              # <2亿 → 低分
+  age_penalty: { under_years: 1, deduct: 20 }
+  top3_concentration_deduct: 5
+  # 买卖价差差异化阈值（BP）。扣分 = floor(超出BP / step_bp) * deduct_points
+  #   即"每超 step_bp 个 BP，扣 deduct_points 分"
+  spread_thresholds:
+    cn_core:     { limit_bp: 10, step_bp: 1,  deduct_points: 1 }   # A股核心宽基：每超1BP扣1分
+    cn_sector:   { limit_bp: 30, step_bp: 5,  deduct_points: 1 }   # A股行业/主题：每超5BP扣1分
+    hk_cross:    { limit_bp: 60, step_bp: 10, deduct_points: 1 }   # 港股/跨境：每超10BP扣1分
+    qdii_us:     { limit_bp: 80, step_bp: 0,  deduct_points: 0, note: "仅标注" }
+  t0_markets: ["港股", "美股"]
+
+# --------------------------------------------------------------------
+# QDII 高溢价熔断
+# --------------------------------------------------------------------
+qdii_circuit_breaker:
+  cap_quality_at: 0.03     # 3%~5%：基金质量分封顶 70
+  cap_quality_score: 70
+  force_below_at: 0.05     # >5%：ETF综合分压至 ≤20
+  force_score: 20
+  extreme_at: 0.10         # >10%：极端溢价标注
+  forced_quadrant: "双重回避"
+  forced_position: "0%（空仓）"
+
+# --------------------------------------------------------------------
+# 第零层：候选池发现与淘汰
+# --------------------------------------------------------------------
+discovery:
+  pool_gate:
+    min_scale_yi: 1.0          # 规模 ≥1亿
+    min_list_days: 90          # 上市 ≥3个月
+    min_turnover_wan: 500      # 日均成交额 ≥500万
+  fund_flow_trigger:           # 资金流三重验证（同时满足）
+    share_growth_20d: 0.20
+    net_inflow_20d_wan: 5000   # ≥5000万元
+    consecutive_days: 5
+    consecutive_inflow_wan: 5000
+    consecutive_ratio: 0.03
+    single_day_share_jump: 0.10
+    single_day_inflow_wan: 2000
+  valuation_trigger:
+    pe_pb_percentile_below: 0.20
+    dividend_percentile_above: 0.80
+  correlation_trigger:
+    high_score: 70
+    correlation: 0.85
+  retire:
+    dormant_scale_wan: 3000
+    dormant_months: 3
+    watch_turnover_wan: 200
+    watch_months: 3
+    remove_score: 40
+    remove_months: 6
+
+# --------------------------------------------------------------------
+# 评分等级
+# --------------------------------------------------------------------
+grades:
+  - { min: 80, label: "强烈关注", color: "#22C55E" }
+  - { min: 60, label: "偏多",     color: "#4ADE80" }
+  - { min: 40, label: "中性",     color: "#FACC15" }
+  - { min: 20, label: "偏弱",     color: "#FB923C" }
+  - { min: 0,  label: "回避",     color: "#EF4444" }
+
+# --------------------------------------------------------------------
+# 置信度标注
+# --------------------------------------------------------------------
+confidence:
+  high: { missing_max: 0, label: "数据完整", mark: "✅" }
+  mid:  { missing_max: 2, label: "置信度中等", mark: "⚪" }
+  low:  { missing_max: 99, label: "置信度较低", mark: "⚠️" }
+
+ranking:
+  default_limit: 20
+
+# --------------------------------------------------------------------
+# 每日自动更新（F-11）：收盘后自动采集 + 重算评分
+# APScheduler 定时；day_of_week 取 mon-fri（节假日由采集端无新数据自然跳过）
+# --------------------------------------------------------------------
+scheduler:
+  hour: 16          # 收盘后小时（A 股 15:00 收盘，留足数据落地时间）
+  minute: 40        # 约 16:40
+  day_of_week: "mon-fri"
+  timezone: "Asia/Shanghai"
+  run_collect: true # 定时任务是否先采集原始数据
+  run_score: true   # 定时任务是否重算评分

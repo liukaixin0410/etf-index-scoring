@@ -1,0 +1,8 @@
+# 静态 API 快照（发布前由 backend/pipeline/export_static.py 导出到 dist/api）
+/api/top        /api/top.json        200
+/api/index/:code  /api/index/:code.json  200
+/api/etf/:code    /api/etf/:code.json    200
+/api/about      /api/about.json      200
+
+# SPA 兜底（HashRouter，保留兜底）
+/*    /index.html   200

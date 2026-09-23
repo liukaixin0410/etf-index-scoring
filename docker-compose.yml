@@ -1,0 +1,63 @@
+# ====================================================================
+# ETF 智能评分系统 · 本地开发环境
+# 默认后端使用 SQLite（免安装，数据落在 ./data/etf.db）。
+# 若需 PostgreSQL：取消下方 db 服务注释，并设置 DATABASE_URL 环境变量。
+# ====================================================================
+services:
+  # ---- PostgreSQL（可选；默认 SQLite 时无需启动）----
+  db:
+    image: postgres:16-alpine
+    container_name: etf-postgres
+    environment:
+      POSTGRES_USER: etf
+      POSTGRES_PASSWORD: etf_dev_pwd
+      POSTGRES_DB: etf_scoring
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U etf -d etf_scoring"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: etf-backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    # 使用 PostgreSQL 时取消下面注释；默认使用容器内 SQLite
+    # environment:
+    #   DATABASE_URL: "postgresql+psycopg2://etf:etf_dev_pwd@db:5432/etf_scoring"
+    # depends_on:
+    #   db:
+    #     condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./config:/config
+      - ./data:/data
+    environment:
+      SCORING_CONFIG: "/config/scoring_config.yaml"
+
+  # ---- 每日定时更新（可选；与 backend 二选一/并存均可）----
+  # scheduler:
+  #   build:
+  #     context: ./backend
+  #   container_name: etf-scheduler
+  #   command: python -m scheduler
+  #   volumes:
+  #     - ./backend:/app
+  #     - ./config:/config
+  #     - ./data:/data
+  #   environment:
+  #     SCORING_CONFIG: "/config/scoring_config.yaml"
+  #   # 使用 PostgreSQL 时：
+  #   #   DATABASE_URL: "postgresql+psycopg2://etf:etf_dev_pwd@db:5432/etf_scoring"
+  #   #   depends_on: { db: { condition: service_healthy } }
+
+volumes:
+  pgdata:
