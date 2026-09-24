@@ -5,10 +5,17 @@
 """
 from __future__ import annotations
 import logging
+import socket
 from datetime import date
 
 import pandas as pd
 from sqlalchemy import select, func
+
+# 全局 socket 默认超时：akshare 内部个别请求不带 timeout，一旦对端丢包会永久挂起
+# （曾导致采集卡 11 小时、0% CPU）。30s 为单次 connect/recv 上限，足够大不会误杀
+# 正常大响应（分段下载每次 recv 都重新计时）；超时抛 socket.timeout，由各适配器
+# 既有的 try/except 捕获后降级，不阻断整批。显式传 timeout 的 requests 不受影响。
+socket.setdefaulttimeout(30)
 
 from app.config import INDEX_UNIVERSE, UNIVERSE_BY_CODE
 from app.database import SessionLocal, init_db
