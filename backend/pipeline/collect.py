@@ -11,11 +11,26 @@ from datetime import date
 import pandas as pd
 from sqlalchemy import select, func
 
-# 全局 socket 默认超时：akshare 内部个别请求不带 timeout，一旦对端丢包会永久挂起
-# （曾导致采集卡 11 小时、0% CPU）。30s 为单次 connect/recv 上限，足够大不会误杀
-# 正常大响应（分段下载每次 recv 都重新计时）；超时抛 socket.timeout，由各适配器
-# 既有的 try/except 捕获后降级，不阻断整批。显式传 timeout 的 requests 不受影响。
+# 全局 socket 默认超时：覆盖不走 requests 的原始 socket（connect/recv 30s）。
+# 注意：requests 用 timeout=None（默认）时会显式 settimeout(None) 覆盖此默认值，
+# 所以光靠它拦不住 akshare 内部的 requests 挂死，下面再对 requests 打补丁。
 socket.setdefaulttimeout(30)
+
+# 给所有 requests 调用注入默认超时（连接 15s / 读取 30s，读取超时按每次 recv 分块计）。
+# akshare 内部大量调用不传 timeout，一旦对端丢包会永久挂起（曾导致本地采集卡死一天、
+# CI 两次 3 小时超时）。显式传了 timeout 的调用保持原值。在任何线程都生效。
+import requests as _requests
+
+_ORIG_HTTP_SEND = _requests.adapters.HTTPAdapter.send
+
+
+def _send_with_default_timeout(self, request, timeout=None, **kwargs):
+    if timeout is None:
+        timeout = (15, 30)
+    return _ORIG_HTTP_SEND(self, request, timeout=timeout, **kwargs)
+
+
+_requests.adapters.HTTPAdapter.send = _send_with_default_timeout
 
 from app.config import INDEX_UNIVERSE, UNIVERSE_BY_CODE
 from app.database import SessionLocal, init_db
