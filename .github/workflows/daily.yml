@@ -44,7 +44,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p data
-          gh release download data-bootstrap --pattern etf.db --dir data --repo "$GITHUB_REPOSITORY" --clobber
+          gh release download data-bootstrap --pattern etf.db.gz --dir /tmp --repo "$GITHUB_REPOSITORY" --clobber
+          gunzip -c /tmp/etf.db.gz > data/etf.db
           ls -lh data/etf.db
 
       - name: 安装 Python
