@@ -6,7 +6,7 @@ import { ScoreText } from './ScoreText'
 import { QuadrantTag } from './QuadrantTag'
 import { DimMiniBars } from './DimMiniBars'
 import { SIGNAL_COLOR, quadrantColor } from '../theme/tokens'
-import { fmtCert, confidenceMark } from '../utils/format'
+import { fmtCert, confidenceMark, fmtAnnualized, retColor } from '../utils/format'
 
 export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: boolean }) {
   const navigate = useNavigate()
@@ -108,6 +108,20 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
         </Tag>
       ),
     },
+    ...([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n): ColumnsType<IndexListItem>[number] => ({
+      title: `近${n}年年化`,
+      dataIndex: `ret_${n}y` as 'ret_1y',
+      key: `ret_${n}y`,
+      width: 84,
+      align: 'center',
+      className: 'hide-mobile',
+      sorter: (a, b) =>
+        (((a as unknown as Record<string, number | null>)[`ret_${n}y`]) ?? -9) -
+        (((b as unknown as Record<string, number | null>)[`ret_${n}y`]) ?? -9),
+      render: (v: number | null) => (
+        <span style={{ fontWeight: 600, color: retColor(v) }}>{fmtAnnualized(v)}</span>
+      ),
+    }))),
     {
       title: '最佳 ETF',
       key: 'best_etf',
@@ -141,7 +155,8 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
       dataSource={data}
       loading={loading}
       size="middle"
-      scroll={{ x: 1180 }}
+      scroll={{ x: 2020 }}
+      sticky={{ offsetHeader: 64 }}
       pagination={{
         defaultPageSize: 20,
         showSizeChanger: true,

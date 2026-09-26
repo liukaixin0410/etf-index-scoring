@@ -49,8 +49,14 @@ export interface IndexListItem {
   bargain_score: number | null
   bargain_grade: string | null
   ret_1y: number | null
+  ret_2y: number | null
   ret_3y: number | null
+  ret_4y: number | null
   ret_5y: number | null
+  ret_6y: number | null
+  ret_7y: number | null
+  ret_8y: number | null
+  ret_9y: number | null
   ret_10y: number | null
   best_etf: BestEtf | null
   score_date: string | null

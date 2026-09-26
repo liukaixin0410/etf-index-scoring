@@ -126,7 +126,8 @@ def _startup():
 # --------------------------------------------------------------------
 
 def _index_item(row: M.IndexScoreDaily, info: Optional[M.IndexInfo],
-                best_etf: Optional[dict]) -> dict:
+                best_etf: Optional[dict], ann: Optional[dict] = None) -> dict:
+    ann = ann or {}
     return {
         "rank": row.rank_all,
         "rank_market": row.rank_market,
@@ -157,10 +158,16 @@ def _index_item(row: M.IndexScoreDaily, info: Optional[M.IndexInfo],
         "health_status": row.health_status,
         "bargain_score": _f(row.bargain_score),
         "bargain_grade": row.bargain_grade,
-        "ret_1y": _f(info.ret_1y) if info else None,
-        "ret_3y": _f(info.ret_3y) if info else None,
-        "ret_5y": _f(info.ret_5y) if info else None,
-        "ret_10y": _f(info.ret_10y) if info else None,
+        "ret_1y": ann.get(1, _f(info.ret_1y) if info else None),
+        "ret_2y": ann.get(2),
+        "ret_3y": ann.get(3, _f(info.ret_3y) if info else None),
+        "ret_4y": ann.get(4),
+        "ret_5y": ann.get(5, _f(info.ret_5y) if info else None),
+        "ret_6y": ann.get(6),
+        "ret_7y": ann.get(7),
+        "ret_8y": ann.get(8),
+        "ret_9y": ann.get(9),
+        "ret_10y": ann.get(10, _f(info.ret_10y) if info else None),
         "best_etf": best_etf,
         "score_date": _d(row.score_date),
     }
@@ -230,6 +237,32 @@ def _best_etf_map(db: Session, score_date: date) -> dict:
 # GET /api/top
 # --------------------------------------------------------------------
 
+def _index_ann_map(db: Session, codes: list, idx_infos: dict) -> dict:
+    """批量计算每只指数近 1~10 年年化（小数）。
+
+    一次 IN 查询日线并分组，避免逐指数查询；库内缺某年限时，1/3/5/10 用
+    index_info（采集时已由 ann_proxy 补齐海外指数）回填，其余年限保持 None。
+    """
+    grouped: dict = {c: [] for c in codes}
+    if codes:
+        q = (db.query(M.IndexDailyBar.index_code, M.IndexDailyBar.trade_date,
+                      M.IndexDailyBar.close)
+             .filter(M.IndexDailyBar.index_code.in_(codes))
+             .order_by(M.IndexDailyBar.trade_date))
+        for c, d, cl in q:
+            grouped[c].append((d, cl))
+    out: dict = {}
+    for c in codes:
+        hs = PF.multi_horizon_stats(grouped.get(c, []))
+        vals = {h["years"]: h["annual_return"] for h in hs}
+        info = idx_infos.get(c)
+        for n in (1, 3, 5, 10):
+            if vals.get(n) is None and info is not None:
+                vals[n] = _f(getattr(info, f"ret_{n}y", None))
+        out[c] = vals
+    return out
+
+
 @app.get("/api/top", tags=["排行榜"])
 def get_top(
     view: str = Query("index", description="视图：index 指数视角 / etf 基金视角 / compare 综合对标"),
@@ -264,11 +297,16 @@ def get_top(
         q = db.query(M.IndexScoreDaily).filter_by(score_date=idx_date)
         q = q.order_by(direction(INDEX_ORDER_COLS.get(order_by, INDEX_ORDER_COLS["total"])))
         best = _best_etf_map(db, idx_date)
+        score_codes = [r.index_code for r in
+                       db.query(M.IndexScoreDaily.index_code)
+                         .filter_by(score_date=idx_date).all()]
+        ann_map = _index_ann_map(db, score_codes, idx_infos)
         for r in q.all():
             if not _pass_strategy(r.index_code):
                 continue
             index_rows.append(_index_item(r, idx_infos.get(r.index_code),
-                                          best.get(r.index_code)))
+                                          best.get(r.index_code),
+                                          ann_map.get(r.index_code)))
 
     # ---- 基金视角 ----
     etf_rows = []
