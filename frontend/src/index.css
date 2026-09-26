@@ -154,10 +154,11 @@ a { color: inherit; text-decoration: none; }
 .dim-row-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
 .dim-row-head b { font-variant-numeric: tabular-nums; }
 
-/* 淡入 */
+/* 淡入。结束帧不声明 transform：视觉等同 translateY(0)，但动画结束后不残留
+   transform，避免祖先元素成为内部 position:fixed（antd 吸顶表头）的包含块 */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; }
 }
 .fade-in { animation: fadeUp 0.35s ease both; }
 .fade-in-d1 { animation-delay: 0.05s; }

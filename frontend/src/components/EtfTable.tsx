@@ -141,6 +141,7 @@ export function EtfTable({ data, loading }: { data: EtfListItem[]; loading: bool
       loading={loading}
       size="middle"
       scroll={{ x: 1480 }}
+      sticky={{ offsetHeader: 64 }}
       pagination={{
         defaultPageSize: 20,
         showSizeChanger: true,
