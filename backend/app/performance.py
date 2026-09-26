@@ -76,6 +76,31 @@ def _index_proxy_map() -> dict:
         return {}
 
 
+_PROXY_ANN_CACHE: dict = {}
+
+
+def proxy_annualized(proxy_symbol: str) -> Optional[dict]:
+    """代理 ETF 近 1~10 年年化 {years: annual_return}，带进程内缓存。
+
+    取该美股上市 ETF 的前复权日线（历史 10–25 年），用同一 multi_horizon_stats
+    口径计算全部年限；取不到返回 None。
+    """
+    if proxy_symbol in _PROXY_ANN_CACHE:
+        return _PROXY_ANN_CACHE[proxy_symbol]
+    vals: Optional[dict] = None
+    try:
+        # 惰性导入，避免与 pipeline 采集模块产生循环导入
+        from pipeline.adapters.akshare_index import fetch_us_etf_daily
+        pdf = fetch_us_etf_daily(proxy_symbol)
+        if pdf is not None and len(pdf) >= 2:
+            rows = list(zip(pdf["date"], pdf["close"]))
+            vals = {h["years"]: h["annual_return"] for h in multi_horizon_stats(rows)}
+    except Exception:  # noqa: BLE001
+        vals = None
+    _PROXY_ANN_CACHE[proxy_symbol] = vals
+    return vals
+
+
 def index_performance(db: Session, code: str) -> Optional[dict]:
     rows = (db.query(M.IndexDailyBar.trade_date, M.IndexDailyBar.close)
             .filter_by(index_code=code)
@@ -84,14 +109,19 @@ def index_performance(db: Session, code: str) -> Optional[dict]:
         return None
     horizons = multi_horizon_stats(rows)
 
-    # 库内指数日线不足的年限：海外指数用已落库的 ann_proxy 年化（1/3/5/10）补齐
+    # 库内指数日线不足的年限：海外指数用代理美股 ETF 的年化补齐（全部 1~10 年）
     proxy = _index_proxy_map().get(code)
     info = db.get(M.IndexInfo, code)
     if proxy and info is not None:
+        proxy_vals = proxy_annualized(proxy)
         for h in horizons:
-            if h["annual_return"] is not None or h["years"] not in (1, 3, 5, 10):
+            if h["annual_return"] is not None:
                 continue
-            v = getattr(info, f"ret_{h['years']}y", None)
+            n = h["years"]
+            v = proxy_vals.get(n) if proxy_vals else None
+            if v is None and n in (1, 3, 5, 10):
+                # 实时代理取不到时，回退采集时落库的值
+                v = getattr(info, f"ret_{n}y", None)
             if v is not None:
                 h["annual_return"] = round(float(v), 4)
                 h["proxy"] = True

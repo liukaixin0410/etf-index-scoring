@@ -252,13 +252,21 @@ def _index_ann_map(db: Session, codes: list, idx_infos: dict) -> dict:
         for c, d, cl in q:
             grouped[c].append((d, cl))
     out: dict = {}
+    proxy_map = PF._index_proxy_map()
     for c in codes:
         hs = PF.multi_horizon_stats(grouped.get(c, []))
         vals = {h["years"]: h["annual_return"] for h in hs}
         info = idx_infos.get(c)
-        for n in (1, 3, 5, 10):
-            if vals.get(n) is None and info is not None:
-                vals[n] = _f(getattr(info, f"ret_{n}y", None))
+        proxy = proxy_map.get(c)
+        proxy_vals = PF.proxy_annualized(proxy) if proxy else None
+        for n in PF.HORIZONS:
+            if vals.get(n) is not None:
+                continue
+            v = proxy_vals.get(n) if proxy_vals else None
+            if v is None and n in (1, 3, 5, 10) and info is not None:
+                # 实时代理取不到时，回退采集时落库的值
+                v = _f(getattr(info, f"ret_{n}y", None))
+            vals[n] = v
         out[c] = vals
     return out
 
