@@ -103,6 +103,48 @@ def index_performance(db: Session, code: str) -> Optional[dict]:
     }
 
 
+def etf_performance_horizons(
+    db: Session, code: str,
+    etf_rows: Optional[Sequence[Tuple[date, float]]] = None,
+) -> Optional[List[dict]]:
+    """ETF 逐年统计（1~10 年）：
+
+    近 1 年用 ETF 自身收盘价；更长年限（2~10 年）优先用其跟踪指数的日线，
+    规避 ETF 历史日线因份额折算/源口径切换造成的价格断层；
+    跟踪指数缺该年限数据时回退 ETF 自身价格。每个 horizon 额外带 source
+    （"index" / "etf"）标识年化与价格分位的取值来源。
+    """
+    if etf_rows is None:
+        etf_rows = (db.query(M.EtfDailyBar.trade_date, M.EtfDailyBar.close)
+                    .filter_by(etf_code=code)
+                    .order_by(M.EtfDailyBar.trade_date).all())
+    if not etf_rows:
+        return None
+
+    horizons = multi_horizon_stats(etf_rows)
+
+    info = db.get(M.EtfInfo, code)
+    idx_rows: Optional[Sequence[Tuple[date, float]]] = None
+    if info is not None and info.index_code:
+        idx_rows = (db.query(M.IndexDailyBar.trade_date, M.IndexDailyBar.close)
+                    .filter_by(index_code=info.index_code)
+                    .order_by(M.IndexDailyBar.trade_date).all()) or None
+    idx_horizons = multi_horizon_stats(idx_rows) if idx_rows else None
+
+    for h in horizons:
+        h["source"] = "etf"
+        n = h["years"]
+        if n <= 1 or idx_horizons is None:
+            continue
+        ih = idx_horizons[n - 1]
+        if ih["annual_return"] is not None:
+            h["annual_return"] = ih["annual_return"]
+            h["price_pctile"] = ih["price_pctile"]
+            h["samples"] = ih["samples"]
+            h["source"] = "index"
+    return horizons
+
+
 def etf_performance(db: Session, code: str) -> Optional[dict]:
     rows = (db.query(M.EtfDailyBar.trade_date, M.EtfDailyBar.close)
             .filter_by(etf_code=code)
@@ -111,6 +153,6 @@ def etf_performance(db: Session, code: str) -> Optional[dict]:
         return None
     return {
         "as_of": rows[-1][0].isoformat(),
-        "horizons": multi_horizon_stats(rows),
+        "horizons": etf_performance_horizons(db, code, etf_rows=rows),
         "proxy_note": None,
     }

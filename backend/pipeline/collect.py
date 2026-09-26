@@ -35,6 +35,7 @@ _requests.adapters.HTTPAdapter.send = _send_with_default_timeout
 from app.config import INDEX_UNIVERSE, UNIVERSE_BY_CODE
 from app.database import SessionLocal, init_db
 from app import models as M
+from app import performance as PF
 from .adapters import akshare_index as AIDX
 from .adapters import akshare_etf as AETF
 from .adapters import akshare_component as ACMP
@@ -753,9 +754,11 @@ def collect_etf_returns(session, today: date) -> None:
                 session.commit()
         rows = (session.query(M.EtfDailyBar.trade_date, M.EtfDailyBar.close)
                 .filter_by(etf_code=code).order_by(M.EtfDailyBar.trade_date).all())
-        rets = AETF.annualized_returns(pd.DataFrame(rows, columns=["date", "close"]))
-        info.ret_1y, info.ret_3y = rets["ret_1y"], rets["ret_3y"]
-        info.ret_5y, info.ret_10y = rets["ret_5y"], rets["ret_10y"]
+        horizons = PF.etf_performance_horizons(session, code, etf_rows=rows)
+        if horizons:
+            hv = {h["years"]: h["annual_return"] for h in horizons}
+            info.ret_1y, info.ret_3y = hv[1], hv[3]
+            info.ret_5y, info.ret_10y = hv[5], hv[10]
     session.commit()
     log.info("ETF 年化：首次拉取日线 %d 只，年化计算 %d 只", fetched, len(infos))
 
