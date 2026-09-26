@@ -80,3 +80,18 @@ export function fetchSearch(q: string): Promise<SearchResponse> {
 export function fetchAbout(): Promise<AboutResponse> {
   return getJson<AboutResponse>('/api/about')
 }
+
+// 触发云端数据更新（路径随机，对应 Pages Function 文件）
+const TRIGGER_PATH = '/trigger-k8Mx3vQ7nR2sT9wZ'
+
+export interface TriggerResult {
+  ok: boolean
+  triggered?: boolean
+  alreadyRunning?: boolean
+  error?: string
+}
+
+export async function triggerDataUpdate(): Promise<TriggerResult> {
+  const res = await fetch(TRIGGER_PATH, { method: 'POST' })
+  return (await res.json()) as TriggerResult
+}

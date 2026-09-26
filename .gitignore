@@ -11,6 +11,7 @@ frontend/dist/
 frontend/vite.config.js
 frontend/vite.config.d.ts
 .netlify/
+.wrangler/
 
 # ---- Python ----
 __pycache__/

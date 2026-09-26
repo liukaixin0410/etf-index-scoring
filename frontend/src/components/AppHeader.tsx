@@ -1,13 +1,34 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { InfoCircleOutlined, FilterOutlined } from '@ant-design/icons'
+import { InfoCircleOutlined, FilterOutlined, SyncOutlined } from '@ant-design/icons'
+import { message } from 'antd'
 import { SearchBox } from './SearchBox'
-import { fetchAbout } from '../api/client'
+import { fetchAbout, triggerDataUpdate } from '../api/client'
 
 export function AppHeader() {
   const navigate = useNavigate()
   const location = useLocation()
   const [date, setDate] = useState<string | null>(null)
+  const [updating, setUpdating] = useState(false)
+
+  async function handleUpdate() {
+    if (updating) return
+    setUpdating(true)
+    try {
+      const r = await triggerDataUpdate()
+      if (r.triggered) {
+        message.success('已开始更新数据，约 10–15 分钟后刷新页面查看')
+      } else if (r.alreadyRunning) {
+        message.info('数据正在更新中，请稍后再刷新查看')
+      } else {
+        message.error('触发失败，请稍后重试')
+      }
+    } catch {
+      message.error('触发失败，请稍后重试')
+    } finally {
+      setUpdating(false)
+    }
+  }
 
   useEffect(() => {
     fetchAbout()
@@ -45,6 +66,19 @@ export function AppHeader() {
             }}
           >
             <FilterOutlined /> 指数筛选
+          </span>
+          <span
+            onClick={handleUpdate}
+            title="手动触发数据更新（约 10–15 分钟）"
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              fontSize: 13, cursor: updating ? 'default' : 'pointer',
+              padding: '4px 10px', borderRadius: 999,
+              color: '#059669', background: 'rgba(5,150,105,0.1)',
+              opacity: updating ? 0.7 : 1,
+            }}
+          >
+            <SyncOutlined spin={updating} /> 更新数据
           </span>
           <InfoCircleOutlined
             style={{ fontSize: 18, color: '#0ea5e9', cursor: 'pointer' }}
