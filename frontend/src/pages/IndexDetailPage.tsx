@@ -303,7 +303,7 @@ const componentCols: ColumnsType<IndexComponent> = [
   { title: <PctileTitle text="价格分位" tip="当前价格在近一年收盘价区间中的百分位：绿色=价格处于近一年低位（≤30%），红色=高位（≥70%）" />,
     dataIndex: 'price_pctile_1y', width: 90, align: 'center',
     sorter: (a, b) => (a.price_pctile_1y ?? 0) - (b.price_pctile_1y ?? 0),
-    render: (v: number) => <span style={{ color: pctileColor(v), fontWeight: 600 }}>{fmtPctile(v)}</span> },
+    render: (v: number) => <span style={{ color: pctileColor(v), fontWeight: 600 }}>{fmtPctile(v, 2)}</span> },
   { title: <PctileTitle text="PE(TTM)" tip="滚动 12 个月市盈率（百度股市通 TTM 口径；美股取行情源动态值）。负值=TTM 亏损，显示「亏损」；周期股亏损期 PE 不具参考意义，请改看 PB 分位。" />,
     dataIndex: 'pe', width: 84, align: 'center', sorter: (a, b) => (a.pe ?? 0) - (b.pe ?? 0),
     render: (v: number, r) => (v == null

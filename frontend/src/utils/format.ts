@@ -69,9 +69,9 @@ export function fmtPrice(v: number | null | undefined): string {
 }
 
 // 历史分位（0-100）
-export function fmtPctile(v: number | null | undefined): string {
+export function fmtPctile(v: number | null | undefined, digits = 0): string {
   if (v === null || v === undefined) return '—'
-  return `${v.toFixed(0)}%`
+  return `${v.toFixed(digits)}%`
 }
 
 // 分位配色：<30% 低估绿、>70% 高估红、其间中性灰
