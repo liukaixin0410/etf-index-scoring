@@ -35,7 +35,10 @@ jobs:
       # 避免在 CI 上从零全量回拉（1237 ETF + 662 个股全历史曾 3 小时跑不完）。
       # 种子偶尔陈旧无妨，下一步采集会增量补到当天；跑通后即由缓存接管。
       - name: 冷启动：拉取数据库种子
-        if: steps.cache.outputs.cache-hit != 'true'
+        # 缓存键按 run_id 唯一，正常都靠 restore-keys 恢复，此时 cache-hit 仍为 false。
+        # 因此只按“文件是否已恢复”判断：文件存在即跳过，避免用陈旧种子覆盖热缓存、
+        # 被迫全量重拉（此前每次冷启动约 2.5 小时）。
+        if: ${{ !hashFiles('data/etf.db') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
