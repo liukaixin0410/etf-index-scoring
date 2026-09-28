@@ -54,7 +54,8 @@ jobs:
       - name: 安装 Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # wrangler v4 部署要求 Node >= 22
+          node-version: '22'
 
       - name: 安装 Python 依赖
         run: pip install -r backend/requirements.txt
