@@ -76,29 +76,100 @@ def _index_proxy_map() -> dict:
         return {}
 
 
-_PROXY_ANN_CACHE: dict = {}
+_PROXY_ROWS_CACHE: dict = {}
 
 
-def proxy_annualized(proxy_symbol: str) -> Optional[dict]:
-    """代理 ETF 近 1~10 年年化 {years: annual_return}，带进程内缓存。
-
-    取该美股上市 ETF 的前复权日线（历史 10–25 年），用同一 multi_horizon_stats
-    口径计算全部年限；取不到返回 None。
-    """
-    if proxy_symbol in _PROXY_ANN_CACHE:
-        return _PROXY_ANN_CACHE[proxy_symbol]
-    vals: Optional[dict] = None
+def proxy_rows(proxy_symbol: str) -> Optional[List[Tuple[date, float]]]:
+    """代理美股 ETF 的前复权日线 (date, close) 列表，带进程内缓存；取不到 None。"""
+    if proxy_symbol in _PROXY_ROWS_CACHE:
+        return _PROXY_ROWS_CACHE[proxy_symbol]
+    rows: Optional[List[Tuple[date, float]]] = None
     try:
         # 惰性导入，避免与 pipeline 采集模块产生循环导入
         from pipeline.adapters.akshare_index import fetch_us_etf_daily
         pdf = fetch_us_etf_daily(proxy_symbol)
         if pdf is not None and len(pdf) >= 2:
             rows = list(zip(pdf["date"], pdf["close"]))
-            vals = {h["years"]: h["annual_return"] for h in multi_horizon_stats(rows)}
     except Exception:  # noqa: BLE001
-        vals = None
-    _PROXY_ANN_CACHE[proxy_symbol] = vals
-    return vals
+        rows = None
+    _PROXY_ROWS_CACHE[proxy_symbol] = rows
+    return rows
+
+
+def proxy_annualized(proxy_symbol: str) -> Optional[dict]:
+    """代理 ETF 近 1~10 年年化 {years: annual_return}。
+
+    取该美股上市 ETF 的前复权日线（历史 10–25 年），用同一 multi_horizon_stats
+    口径计算全部年限；取不到返回 None。
+    """
+    rows = proxy_rows(proxy_symbol)
+    if not rows:
+        return None
+    return {h["years"]: h["annual_return"] for h in multi_horizon_stats(rows)}
+
+
+def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
+    """按自然年分组，返回 {year: {max_drawdown, range_gain, samples}}。
+
+    - max_drawdown：年内“先峰后谷”的最大跌幅（≤0），基于日收盘价；
+    - range_gain：(年内最高收盘 − 年内最低收盘) / 年内最低收盘（≥0，不分先后）。
+    """
+    by_year: dict = {}
+    for d, c in rows:
+        c = float(c)
+        if c is None or c <= 0:
+            continue
+        by_year.setdefault(d.year, []).append(c)
+    out = {}
+    for y, cs in by_year.items():
+        peak = cs[0]
+        mdd = 0.0
+        for c in cs:
+            if c > peak:
+                peak = c
+            dd = c / peak - 1.0
+            if dd < mdd:
+                mdd = dd
+        lo = min(cs)
+        out[y] = {
+            "max_drawdown": round(mdd, 4),
+            "range_gain": round(max(cs) / lo - 1.0, 4),
+            "samples": len(cs),
+        }
+    return out
+
+
+def yearly_risk_stats(
+    rows: Sequence[Tuple[date, float]],
+    proxy_symbol: Optional[str] = None,
+    n_years: int = 10,
+) -> List[dict]:
+    """近 n_years 个自然年（含当年 YTD）逐年回撤/区间涨幅。
+
+    优先用 rows（指数日线）；缺该年数据且配置了代理时，用代理 ETF 日线补齐。
+    无数据的年份两项指标置空。返回按年份升序的列表。
+    """
+    own = _yearly_breakdown(rows)
+    proxy_per = _yearly_breakdown(proxy_rows(proxy_symbol)) if proxy_symbol else {}
+    years_src = own or proxy_per
+    if not years_src:
+        return []
+    latest = max(years_src)
+    out = []
+    for y in range(latest - n_years + 1, latest + 1):
+        st = own.get(y)
+        is_proxy = False
+        if st is None and y in proxy_per:
+            st = proxy_per[y]
+            is_proxy = True
+        out.append({
+            "year": y,
+            "max_drawdown": st["max_drawdown"] if st else None,
+            "range_gain": st["range_gain"] if st else None,
+            "samples": st["samples"] if st else 0,
+            "proxy": is_proxy,
+        })
+    return out
 
 
 def index_performance(db: Session, code: str) -> Optional[dict]:
@@ -129,6 +200,7 @@ def index_performance(db: Session, code: str) -> Optional[dict]:
     return {
         "as_of": rows[-1][0].isoformat(),
         "horizons": horizons,
+        "yearly": yearly_risk_stats(rows, proxy),
         "proxy_note": "部分长周期年化以同源美股 ETF 近似" if proxy else None,
     }
 
@@ -181,8 +253,23 @@ def etf_performance(db: Session, code: str) -> Optional[dict]:
             .order_by(M.EtfDailyBar.trade_date).all())
     if not rows:
         return None
+
+    # 逐年回撤/区间涨幅：优先用跟踪指数日线（口径与长周期年化一致），
+    # 指数缺失时回退 ETF 自身收盘价。
+    info = db.get(M.EtfInfo, code)
+    idx_rows = None
+    proxy = None
+    if info is not None and info.index_code:
+        idx_rows = (db.query(M.IndexDailyBar.trade_date, M.IndexDailyBar.close)
+                    .filter_by(index_code=info.index_code)
+                    .order_by(M.IndexDailyBar.trade_date).all()) or None
+        proxy = _index_proxy_map().get(info.index_code)
+    yearly = (yearly_risk_stats(idx_rows, proxy)
+              if idx_rows else yearly_risk_stats(rows))
+
     return {
         "as_of": rows[-1][0].isoformat(),
         "horizons": etf_performance_horizons(db, code, etf_rows=rows),
+        "yearly": yearly,
         "proxy_note": None,
     }

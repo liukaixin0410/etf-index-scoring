@@ -9,6 +9,7 @@ import { fetchEtfDetail } from '../api/client'
 import { ScoreGauge } from '../components/ScoreGauge'
 import { BreakdownPanel } from '../components/BreakdownPanel'
 import { PerformanceCard } from '../components/PerformanceCard'
+import { YearlyRiskCard } from '../components/YearlyRiskCard'
 import { QuadrantTag } from '../components/QuadrantTag'
 import { scoreColor } from '../theme/tokens'
 import { fmtScaleYi, fmtPremiumPct, fmtSpreadBp, fmtTurnover } from '../utils/format'
@@ -93,6 +94,7 @@ export default function EtfDetailPage() {
           </Card>
 
           <PerformanceCard data={d.performance} />
+          <YearlyRiskCard data={d.performance} />
         </Col>
 
         <Col xs={24} md={15}>

@@ -12,6 +12,7 @@ import { BargainPanel } from '../components/BargainPanel'
 import { DimBars } from '../components/DimBars'
 import { BreakdownPanel } from '../components/BreakdownPanel'
 import { PerformanceCard } from '../components/PerformanceCard'
+import { YearlyRiskCard } from '../components/YearlyRiskCard'
 import { QuadrantTag } from '../components/QuadrantTag'
 import { ScoreText } from '../components/ScoreText'
 import { SIGNAL_COLOR } from '../theme/tokens'
@@ -196,6 +197,7 @@ export default function IndexDetailPage() {
 
       {/* 历史回测 */}
       <PerformanceCard data={d.performance} />
+      <YearlyRiskCard data={d.performance} />
 
       {/* 关联 ETF */}
       <Card className="card fade-in-d2" style={{ marginBottom: 16 }} title={`关联 ETF（${d.related_etfs.length} 只，按基金质量分排序）`}>

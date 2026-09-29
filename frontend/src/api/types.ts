@@ -195,9 +195,18 @@ export interface PerformanceHorizon {
   proxy: boolean
 }
 
+export interface YearlyRisk {
+  year: number
+  max_drawdown: number | null
+  range_gain: number | null
+  samples: number
+  proxy: boolean
+}
+
 export interface Performance {
   as_of: string
   horizons: PerformanceHorizon[]
+  yearly?: YearlyRisk[] | null
   proxy_note: string | null
 }
 
