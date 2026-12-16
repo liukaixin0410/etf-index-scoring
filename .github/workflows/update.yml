@@ -1,8 +1,12 @@
-name: 手动更新数据与部署
+name: 数据更新与部署
 
-# 仅手动触发：页面点“更新数据”按钮，或在 Actions 页 Run workflow。
-# 不再定时运行，避免产生托管平台用量/额度。
+# 两种触发方式：
+# 1) 定时：每个工作日（周一~周五）UTC 09:00 = 北京时间 17:00，A 股收盘后自动更新；
+# 2) 手动：页面点“更新数据”按钮，或在 Actions 页 Run workflow。
 on:
+  schedule:
+    # GitHub cron 为 UTC 时间；整点任务高峰期可能延迟数分钟到数十分钟
+    - cron: '0 9 * * 1-5'
   workflow_dispatch: {}
 
 permissions:
