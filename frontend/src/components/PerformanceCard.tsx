@@ -3,7 +3,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { Performance, PerformanceHorizon } from '../api/types'
 import { fmtAnnualized, fmtPctile, retColor, pctileColor } from '../utils/format'
 
-export function PerformanceCard({ data, title = '历史回测（近 1–20 年）' }: {
+export function PerformanceCard({ data, title = '历史回测（近 1–20 个完整年度）' }: {
   data: Performance | null
   title?: string
 }) {
@@ -11,7 +11,7 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
   const usesIndex = data.horizons.some((h) => h.source === 'index')
   const columns: ColumnsType<PerformanceHorizon> = [
     { title: (
-        <Tooltip title="滚动窗口的实际起止交易日：截止日为最新交易日，起点为截止日往前推 N 年最接近的交易日。与下方按自然年（上年末收盘起算）统计的年度涨跌起止日可能相差几个交易日，两个口径的数字不能直接相加。">
+        <Tooltip title="按最近 N 个完整自然年（不含当前未结束年度）统计：起点为 N 年前那一年的最后一个交易日，终点为上一完整年度的最后一个交易日（如当前为2026年12月，近1年即2024年末→2025年末）。">
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>期限 / 实际区间</span>
         </Tooltip>
       ),
@@ -32,7 +32,7 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
         <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
       ) },
     { title: (
-        <Tooltip title="当前收盘价在该区间全部交易日收盘价中的百分位：绿色＝处于区间低位（≤30%），红色＝高位（≥70%）；样本不足不显示">
+        <Tooltip title="区间终点（上一完整年度末）收盘价在该完整年度区间全部交易日收盘价中的百分位：绿色＝处于区间低位（≤30%），红色＝高位（≥70%）；样本不足不显示。今年数据不计入。">
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>价格分位</span>
         </Tooltip>
       ),
@@ -53,9 +53,9 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
         scroll={{ x: 398 }}
       />
       <div style={{ marginTop: 8, fontSize: 11, color: '#94a3b8', lineHeight: 1.7 }}>
-        年化按期限下方所示滚动窗口的首尾收盘价几何年化（利滚利，不是各年涨跌相加）；
-        下方逐年表按自然年统计，起点为上年末收盘，两表起止日可能相差几个交易日，数字请勿直接相加。
-        成立不足该年限或交易日样本不足显示「—」。行情数据截至 {data.as_of}。
+        口径为最近 N 个完整自然年（不含当前未结束年度）：年化按区间首尾（均为年末交易日）收盘价几何复利计算，
+        与下方逐年表的各年度涨跌幅可互相印证（N 年年化＝各年度涨跌幅连乘后开 N 次方），不是各年涨跌直接相加。
+        成立不足该年限或交易日样本不足显示「—」。行情数据截至 {data.as_of}（年度区间截止到上一完整年末）。
         {data.proxy_note && <span>带 * 年限为{data.proxy_note}。</span>}
         {usesIndex && <span> 基金 2 年以上周期采用其跟踪指数日线计算，区间日期以指数交易日为准。</span>}
       </div>

@@ -253,29 +253,22 @@ def fetch_etf_daily(code: str) -> Optional[pd.DataFrame]:
 
 
 def annualized_returns(df: pd.DataFrame) -> dict:
-    """按日线收盘价计算近 1/3/5/10 年年化收益（小数）；成立不足年限返回 None。
+    """按日线收盘价计算近 1/3/5/10 个完整自然年的年化收益（小数）；不足年限返回 None。
 
-    df 需含 date / close 列，按日期升序。起点取 <= 目标日的最近交易日，
-    若该点比目标日早超过 45 天（数据缺口/基日基点占位行）视为该年限不可用。
+    口径与 app.performance.multi_horizon_stats 完全一致：终点为最近完整自然年的
+    最后交易日（不含当前未结束年度），起点为 N 年前那一年末交易日，复利年化。
+    df 需含 date / close 列。
     """
     result = {"ret_1y": None, "ret_3y": None, "ret_5y": None, "ret_10y": None}
     if df is None or df.empty or len(df) < 2:
         return result
+    from app.performance import multi_horizon_stats
+
     work = df.copy()
-    work["date"] = pd.to_datetime(work["date"])
-    work = work.sort_values("date").reset_index(drop=True)
-    last_date = work.iloc[-1]["date"]
-    last_close = float(work.iloc[-1]["close"])
+    work["date"] = pd.to_datetime(work["date"]).dt.date
+    work["close"] = pd.to_numeric(work["close"], errors="coerce")
+    rows = list(zip(work["date"], work["close"]))
+    vals = {h["years"]: h["annual_return"] for h in multi_horizon_stats(rows)}
     for yrs, key in [(1, "ret_1y"), (3, "ret_3y"), (5, "ret_5y"), (10, "ret_10y")]:
-        target = last_date - pd.DateOffset(years=yrs)
-        past = work[work["date"] <= target]
-        if past.empty:
-            continue
-        anchor = past.iloc[-1]
-        if (target - anchor["date"]).days > 45:
-            continue
-        p0 = float(anchor["close"])
-        if p0 <= 0:
-            continue
-        result[key] = round((last_close / p0) ** (1.0 / yrs) - 1.0, 4)
+        result[key] = vals.get(yrs)
     return result

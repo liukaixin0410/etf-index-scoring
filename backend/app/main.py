@@ -173,12 +173,15 @@ def _index_item(row: M.IndexScoreDaily, info: Optional[M.IndexInfo],
 
 def _etf_item(row: M.EtfScoreDaily, info: Optional[M.EtfInfo],
               index_name: Optional[str], index_type: Optional[str] = None,
-              ann: Optional[dict] = None) -> dict:
+              ann: Optional[dict] = None, own_ann: Optional[dict] = None) -> dict:
     badge = _premium_badge(row.premium_status)
     ann = ann or {}
-    # 近 1 年用 ETF 自身；2~20 年优先取跟踪指数年化（规避 ETF 历史价格断层），
-    # 未传 ann（如关联/搜索场景）时回退采集时落库的 3/5/10 年字段。
-    ret_fields = {"ret_1y": _f(info.ret_1y) if info else None}
+    own_ann = own_ann or {}
+    # 近 1 年用 ETF 自身（完整自然年口径，实时计算）；2~20 年优先取跟踪指数年化
+    # （规避 ETF 历史价格断层）；未传实时值（如关联/搜索场景）时回退采集落库字段。
+    own_1y = own_ann.get(1)
+    ret_fields = {"ret_1y": own_1y if own_1y is not None
+                  else (_f(info.ret_1y) if info else None)}
     for n in range(2, 21):
         v = ann.get(n)
         if v is None and n in (3, 5, 10) and info is not None:
@@ -276,6 +279,27 @@ def _index_ann_map(db: Session, codes: list, idx_infos: dict) -> dict:
     return out
 
 
+def _etf_own_ann_map(db: Session, etf_codes: list) -> dict:
+    """批量计算每只 ETF 自身近 1~20 个完整自然年年化（小数）。
+
+    近 1 年排行榜口径用 ETF 自身价格；2~20 年由调用方改用跟踪指数。
+    与 _index_ann_map 共用同一自然年口径，一次 IN 查询分组。
+    """
+    grouped: dict = {c: [] for c in etf_codes}
+    if etf_codes:
+        q = (db.query(M.EtfDailyBar.etf_code, M.EtfDailyBar.trade_date,
+                      M.EtfDailyBar.close)
+             .filter(M.EtfDailyBar.etf_code.in_(etf_codes))
+             .order_by(M.EtfDailyBar.trade_date))
+        for c, d, cl in q:
+            grouped[c].append((d, cl))
+    out = {}
+    for c in etf_codes:
+        hs = PF.multi_horizon_stats(grouped.get(c, []))
+        out[c] = {h["years"]: h["annual_return"] for h in hs}
+    return out
+
+
 @app.get("/api/top", tags=["排行榜"])
 def get_top(
     view: str = Query("index", description="视图：index 指数视角 / etf 基金视角 / compare 综合对标"),
@@ -327,14 +351,17 @@ def get_top(
         q = db.query(M.EtfScoreDaily).filter_by(score_date=etf_date)
         q = q.order_by(direction(ETF_ORDER_COLS.get(order_by, ETF_ORDER_COLS["total"])))
         etf_orm = [r for r in q.all() if _pass_strategy(r.index_code)]
-        # 长年限年化复用跟踪指数的批量计算（2~20 年），按 index_code 去重
+        # 长年限年化复用跟踪指数的批量计算（2~20 年），按 index_code 去重；
+        # 近 1 年用 ETF 自身日线按完整自然年实时批量计算。
         etf_idx_codes = sorted({r.index_code for r in etf_orm if r.index_code})
         etf_ann_map = _index_ann_map(db, etf_idx_codes, idx_infos)
+        etf_own_map = _etf_own_ann_map(db, [r.etf_code for r in etf_orm])
         for r in etf_orm:
             etf_rows.append(_etf_item(r, etf_infos.get(r.etf_code),
                                       idx_name.get(r.index_code),
                                       idx_type.get(r.index_code),
-                                      etf_ann_map.get(r.index_code)))
+                                      etf_ann_map.get(r.index_code),
+                                      etf_own_map.get(r.etf_code)))
 
     index_rows = index_rows[:limit]
     etf_rows = etf_rows[:limit]
@@ -455,6 +482,29 @@ def get_index_detail(code: str, db: Session = Depends(get_db)):
         comps = (db.query(M.IndexComponents)
                  .filter_by(index_code=code, update_date=comp_date)
                  .order_by(M.IndexComponents.rank_in_index.asc()).all())
+        # 权重股年化/分位按完整自然年口径实时重算（复用库内复权日线），
+        # 避免静态导出沿用上次完整采集时落库的滚动口径；无日线时回退落库 JSON。
+        from pipeline.adapters.akshare_component import _tencent_symbol
+        sym_by_idx = {i: _tencent_symbol(str(c.component_code)) for i, c in enumerate(comps)}
+        syms = sorted({s for s in sym_by_idx.values() if s})
+        comp_bars: dict = {s: [] for s in syms}
+        if syms:
+            for s, d, cl in (db.query(M.ComponentDailyBar.stock_code,
+                                      M.ComponentDailyBar.trade_date,
+                                      M.ComponentDailyBar.close)
+                             .filter(M.ComponentDailyBar.stock_code.in_(syms))
+                             .order_by(M.ComponentDailyBar.trade_date)):
+                comp_bars[s].append((d, cl))
+        comp_perf = {}
+        for s in syms:
+            hs = PF.multi_horizon_stats(comp_bars.get(s, []))
+            if any(h["annual_return"] is not None for h in hs):
+                comp_perf[s] = [{
+                    "years": h["years"],
+                    "annual_return": h["annual_return"],
+                    "price_pctile": h["price_pctile"],
+                    "samples": h["samples"],
+                } for h in hs]
         components = [{
             "component_code": c.component_code,
             "component_name": c.component_name,
@@ -470,8 +520,8 @@ def get_index_detail(code: str, db: Session = Depends(get_db)):
             "pb": round(float(c.pb), 2) if c.pb is not None else None,
             "pb_pctile_1y": _f(c.pb_pctile_1y),
             "is_loss": bool(c.is_loss) if c.is_loss is not None else None,
-            "performance": c.performance,
-        } for c in comps]
+            "performance": comp_perf.get(sym_by_idx[i], c.performance),
+        } for i, c in enumerate(comps)]
 
     # 关联 ETF（按基金质量分降序）
     etf_date = _latest_date(db, M.EtfScoreDaily)
@@ -482,9 +532,14 @@ def get_index_detail(code: str, db: Session = Depends(get_db)):
              .filter(M.EtfScoreDaily.index_code == code,
                      M.EtfScoreDaily.score_date == etf_date)
              .order_by(desc(M.EtfScoreDaily.fund_quality_score)).all())
+        related_codes = [s.etf_code for s, _ in q]
+        related_idx_map = _index_ann_map(db, [code], {code: info})
+        related_own_map = _etf_own_ann_map(db, related_codes)
         for s, einfo in q:
             related.append(_etf_item(s, einfo, row.index_name,
-                                     info.index_type if info else None))
+                                     info.index_type if info else None,
+                                     related_idx_map.get(code),
+                                     related_own_map.get(s.etf_code)))
 
     # 同市场排名上下文（全市场 / 同市场指数个数）
     market_peers = (db.query(M.IndexScoreDaily)

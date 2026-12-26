@@ -334,3 +334,50 @@ def test_cross_rank_monotonic():
     assert cross_rank_score(0.1, peers, True) == pytest.approx(20.0, abs=1.0)
     # 值越小越好时取反
     assert cross_rank_score(0.1, peers, False) == 100.0
+
+
+# ---------------------------------------------------------------------------
+# 近 N 年口径：最近 N 个完整自然年（不含当前未结束年度），年末端点复利年化
+# ---------------------------------------------------------------------------
+def test_multi_horizon_natural_year():
+    from datetime import date, timedelta
+    from app.performance import multi_horizon_stats, _last_complete_year
+
+    # 场景：最新数据停在 2026-12-25（2026 未结束）→ 终点年应为 2025
+    assert _last_complete_year(date(2026, 12, 25)) == 2025
+    assert _last_complete_year(date(2027, 1, 4)) == 2026
+    assert _last_complete_year(date(2025, 12, 31)) == 2025
+
+    # 构造工作日日线；每年价格恒定为该年年末水平，2022-2025 每年 +10%，
+    # 2026 年（未结束）跌到 100，用于验证今年数据被排除。
+    level = {2022: 110.0, 2023: 121.0, 2024: 133.1, 2025: 146.41, 2026: 100.0}
+    rows = []
+    d = date(2022, 1, 1)
+    end = date(2026, 12, 25)
+    while d <= end:
+        if d.weekday() < 5:
+            rows.append((d, level[d.year]))
+        d += timedelta(days=1)
+
+    hs = {h["years"]: h for h in multi_horizon_stats(rows)}
+
+    # 近 1 年 = 2024 年末 → 2025 年末，年化 +10%，且不含 2026
+    h1 = hs[1]
+    assert h1["start_date"] == "2024-12-31"
+    assert h1["end_date"] == "2025-12-31"
+    assert h1["annual_return"] == pytest.approx(0.10, abs=1e-4)
+    assert h1["price_pctile"] == 100.0
+    # 近 3 年 = 2022 年末（12-31 为周六，最后交易日 12-30）→ 2025 年末，年化 +10%
+    h3 = hs[3]
+    assert h3["start_date"] == "2022-12-30"
+    assert h3["end_date"] == "2025-12-31"
+    assert h3["annual_return"] == pytest.approx(0.10, abs=1e-4)
+    # 近 5 年起点 2020 年末无数据 → 置空
+    assert hs[5]["annual_return"] is None
+    assert hs[5]["start_date"] is None
+
+    # 年末最后一天当天采集：当年视为完整年度
+    rows2 = [(d, c) for d, c in rows if d <= date(2025, 12, 31)]
+    hs2 = {h["years"]: h for h in multi_horizon_stats(rows2)}
+    assert hs2[1]["end_date"] == "2025-12-31"
+    assert hs2[1]["annual_return"] == pytest.approx(0.10, abs=1e-4)

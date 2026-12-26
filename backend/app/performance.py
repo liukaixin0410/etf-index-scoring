@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
-"""多周期历史回测：近 1~20 年年化收益率 + 区间价格分位（指数 / ETF 通用）。
+"""多周期历史回测：近 1~20 个完整自然年的年化收益率 + 区间价格分位（指数 / ETF 通用）。
 
-年化：(最新收盘 / N 年前最近交易日收盘) ^ (1/N) - 1；
-价格分位：最新收盘在该区间全部交易日收盘价中的百分位（含等于，绿低红高口径）。
-成立不足该年限（起点缺数超过 45 天）或样本不足（每年 ≥150 个交易日）时对应值置空。
+口径（自然年，不含当前未结束年度）：
+- 以「最近一个已收官的完整自然年」为终点年 Y（12 月最后几个交易日视为当年收官）；
+- 近 N 年区间 = Y-N 年最后一个交易日收盘 → Y 年最后一个交易日收盘，覆盖 Y-N+1…Y 共 N 个完整年度；
+- 年化 = (终点收盘 / 起点收盘) ^ (1/N) - 1（复利年化）；
+- 价格分位 = 终点收盘价在该区间全部交易日收盘价中的百分位（含等于，绿低红高口径）。
+成立不足该年限（起点年末缺数超过 45 天）或样本不足（每年 ≥150 个交易日）时对应值置空。
 """
 from __future__ import annotations
 
@@ -19,16 +22,36 @@ ANCHOR_TOLERANCE_DAYS = 45
 SAMPLES_PER_YEAR = 150
 
 
-def _shift_years(d: date, years: int) -> date:
-    """日历年相减（2/29 退回 2/28）。"""
-    try:
-        return d.replace(year=d.year - years)
-    except ValueError:
-        return d.replace(year=d.year - years, day=28)
+def _last_complete_year(last_date: date) -> int:
+    """最近一个已收官的完整自然年。
+
+    12 月 28 日及以后的最后一个交易日视为当年已结束（A 股/港股/美股年末
+    最后交易日均在 12/28–12/31）；其余情况当前年份尚未结束，取上一年。
+    """
+    if last_date.month == 12 and last_date.day >= 28:
+        return last_date.year
+    return last_date.year - 1
+
+
+def _last_bar_on_or_before(dates: Sequence[date], target: date) -> int:
+    """日期升序序列中 <= target 的最后一个下标；不存在返回 -1。"""
+    lo, hi, idx = 0, len(dates) - 1, -1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if dates[mid] <= target:
+            idx = mid
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return idx
 
 
 def multi_horizon_stats(rows: Sequence[Tuple[date, float]]) -> List[dict]:
-    """rows: 按日期升序的 (trade_date, close)。返回 1~20 年逐年统计。"""
+    """rows: 按日期升序的 (trade_date, close)。
+
+    返回近 1~20 个完整自然年（不含当前未结束年度）的年化与区间价格分位，
+    每个年限的起止日均为对应年份最后一个交易日。
+    """
     out = [{
         "years": n, "annual_return": None, "price_pctile": None,
         "samples": 0, "proxy": False,
@@ -38,35 +61,39 @@ def multi_horizon_stats(rows: Sequence[Tuple[date, float]]) -> List[dict]:
     if len(clean) < 2:
         return out
 
-    last_date, last_close = clean[-1]
     dates = [d for d, _ in clean]
     closes = [c for _, c in clean]
+    complete_year = _last_complete_year(dates[-1])
+
+    # 终点锚点：最近完整年度的最后一个交易日
+    end_target = date(complete_year, 12, 31)
+    end_idx = _last_bar_on_or_before(dates, end_target)
+    if end_idx < 0 or dates[end_idx].year != complete_year:
+        return out
+    end_date, end_close = dates[end_idx], closes[end_idx]
 
     for i, n in enumerate(HORIZONS):
-        target = _shift_years(last_date, n)
-        # 日期升序，找 <= target 的最后一个交易日（二分）
-        lo, hi, anchor_idx = 0, len(dates) - 1, -1
-        while lo <= hi:
-            mid = (lo + hi) // 2
-            if dates[mid] <= target:
-                anchor_idx = mid
-                lo = mid + 1
-            else:
-                hi = mid - 1
-        if anchor_idx < 0:
+        start_year = complete_year - n
+        start_target = date(start_year, 12, 31)
+        start_idx = _last_bar_on_or_before(dates, start_target)
+        if start_idx < 0:
             continue
-        anchor_date, anchor_close = dates[anchor_idx], closes[anchor_idx]
-        if (target - anchor_date).days > ANCHOR_TOLERANCE_DAYS:
+        start_date, start_close = dates[start_idx], closes[start_idx]
+        # 必须确实落在目标年末（防止该年数据整体缺失导致锚点跳到更早年份），
+        # 且与 12/31 的偏差不超过容差（周末/节假日）
+        if start_date.year != start_year:
             continue
-        window = closes[anchor_idx:]
+        if (start_target - start_date).days > ANCHOR_TOLERANCE_DAYS:
+            continue
+        window = closes[start_idx:end_idx + 1]
         out[i]["samples"] = len(window)
-        out[i]["start_date"] = anchor_date.isoformat()
-        out[i]["end_date"] = last_date.isoformat()
+        out[i]["start_date"] = start_date.isoformat()
+        out[i]["end_date"] = end_date.isoformat()
         out[i]["annual_return"] = round(
-            (last_close / anchor_close) ** (1.0 / n) - 1.0, 4)
+            (end_close / start_close) ** (1.0 / n) - 1.0, 4)
         if len(window) >= n * SAMPLES_PER_YEAR:
             out[i]["price_pctile"] = round(
-                sum(1 for c in window if c <= last_close) / len(window) * 100.0, 1)
+                sum(1 for c in window if c <= end_close) / len(window) * 100.0, 1)
     return out
 
 
