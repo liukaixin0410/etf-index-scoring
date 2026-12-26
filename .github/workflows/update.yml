@@ -1,12 +1,13 @@
 name: 数据更新与部署
 
 # 两种触发方式：
-# 1) 定时：每个工作日（周一~周五）UTC 09:00 = 北京时间 17:00，A 股收盘后自动更新；
+# 1) 定时：每个工作日（周一~周五）UTC 09:17 = 北京时间 17:17，A 股收盘后自动更新；
+#    刻意避开整点（GitHub cron 在整点高峰可能排队数小时）；
 # 2) 手动：Actions 页 Run workflow（github.io 静态页无服务端函数，按钮已在该域名隐藏）。
 on:
   schedule:
-    # GitHub cron 为 UTC 时间；整点任务高峰期可能延迟数分钟到数十分钟
-    - cron: '0 9 * * 1-5'
+    # GitHub cron 为 UTC 时间；非整点可显著降低高峰期延迟
+    - cron: '17 9 * * 1-5'
   workflow_dispatch:
     inputs:
       skip_collect:
