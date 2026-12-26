@@ -95,6 +95,27 @@ export default function HomePage() {
     [data, market, horizon, threshold],
   )
 
+  // 顶部横幅跟随当前筛选条件（静态站无后端过滤，需在本地重算最高分）
+  // 注意：必须放在 loading/error 提前返回之前，保证 Hook 数量恒定
+  const activeBanner = useMemo(() => {
+    let best: IndexListItem | null = null
+    for (const x of filteredIndexes) {
+      if (x.total_score != null && (!best || x.total_score > (best.total_score ?? -Infinity))) {
+        best = x
+      }
+    }
+    if (!best) return null
+    return {
+      index_code: best.index_code,
+      index_name: best.index_name,
+      total_score: best.total_score,
+      strategy_quadrant: best.strategy_quadrant,
+      quadrant_color: best.quadrant_color,
+      position_advice: best.position_advice,
+      grade_label: best.grade_label,
+    }
+  }, [filteredIndexes])
+
   if (loading && !data) {
     return <div style={{ textAlign: 'center', padding: 120 }}><Spin size="large" tip="正在加载评分数据…" /></div>
   }
@@ -115,26 +136,6 @@ export default function HomePage() {
   const banner = data!.banner
   // 后端 strategy_tabs 已含「全部(all)」，直接使用避免重复
   const tabs = meta.strategy_tabs.map((t) => ({ key: t.key, label: t.label }))
-
-  // 顶部横幅跟随当前筛选条件（静态站无后端过滤，需在本地重算最高分）
-  const activeBanner = useMemo(() => {
-    let best: IndexListItem | null = null
-    for (const x of filteredIndexes) {
-      if (x.total_score != null && (!best || x.total_score > (best.total_score ?? -Infinity))) {
-        best = x
-      }
-    }
-    if (!best) return null
-    return {
-      index_code: best.index_code,
-      index_name: best.index_name,
-      total_score: best.total_score,
-      strategy_quadrant: best.strategy_quadrant,
-      quadrant_color: best.quadrant_color,
-      position_advice: best.position_advice,
-      grade_label: best.grade_label,
-    }
-  }, [filteredIndexes])
 
   const bannerColor = activeBanner?.quadrant_color ?? banner?.quadrant_color ?? '#0369a1'
 
