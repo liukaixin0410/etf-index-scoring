@@ -57,6 +57,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
         按自然年统计，最近一年为年初至今（YTD，非完整年度）；
         年度涨跌幅为上年末收盘至本年末收盘（YTD 为最新收盘），
         最大回撤为年内峰值到之后谷值的最大跌幅，区间涨幅为(年内最高−年内最低)/最低。
+        本表与上方「历史回测」的滚动窗口年化起止日不同，各年度涨跌幅不能直接相加当作多年年化。
         {hasProxy && <span>带 * 年份以同源美股 ETF 日线近似。</span>}
       </div>
     </Card>

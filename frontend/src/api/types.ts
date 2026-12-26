@@ -219,6 +219,9 @@ export interface PerformanceHorizon {
   price_pctile: number | null
   samples: number
   proxy: boolean
+  start_date?: string | null
+  end_date?: string | null
+  source?: 'etf' | 'index' | string
 }
 
 export interface YearlyRisk {

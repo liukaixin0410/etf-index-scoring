@@ -32,6 +32,7 @@ def multi_horizon_stats(rows: Sequence[Tuple[date, float]]) -> List[dict]:
     out = [{
         "years": n, "annual_return": None, "price_pctile": None,
         "samples": 0, "proxy": False,
+        "start_date": None, "end_date": None,
     } for n in HORIZONS]
     clean = [(d, float(c)) for d, c in rows if c is not None and float(c) > 0]
     if len(clean) < 2:
@@ -59,6 +60,8 @@ def multi_horizon_stats(rows: Sequence[Tuple[date, float]]) -> List[dict]:
             continue
         window = closes[anchor_idx:]
         out[i]["samples"] = len(window)
+        out[i]["start_date"] = anchor_date.isoformat()
+        out[i]["end_date"] = last_date.isoformat()
         out[i]["annual_return"] = round(
             (last_close / anchor_close) ** (1.0 / n) - 1.0, 4)
         if len(window) >= n * SAMPLES_PER_YEAR:
@@ -96,16 +99,24 @@ def proxy_rows(proxy_symbol: str) -> Optional[List[Tuple[date, float]]]:
     return rows
 
 
+def proxy_horizon_stats(proxy_symbol: str) -> Optional[List[dict]]:
+    """代理 ETF 的完整年限统计（含起止日期）；取不到返回 None。"""
+    rows = proxy_rows(proxy_symbol)
+    if not rows:
+        return None
+    return multi_horizon_stats(rows)
+
+
 def proxy_annualized(proxy_symbol: str) -> Optional[dict]:
     """代理 ETF 近 1~20 年年化 {years: annual_return}。
 
     取该美股上市 ETF 的前复权日线（历史 10–25 年），用同一 multi_horizon_stats
     口径计算全部年限；取不到返回 None。
     """
-    rows = proxy_rows(proxy_symbol)
-    if not rows:
+    stats = proxy_horizon_stats(proxy_symbol)
+    if not stats:
         return None
-    return {h["years"]: h["annual_return"] for h in multi_horizon_stats(rows)}
+    return {h["years"]: h["annual_return"] for h in stats}
 
 
 def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
@@ -194,18 +205,23 @@ def index_performance(db: Session, code: str) -> Optional[dict]:
     proxy = _index_proxy_map().get(code)
     info = db.get(M.IndexInfo, code)
     if proxy and info is not None:
-        proxy_vals = proxy_annualized(proxy)
+        proxy_stats = proxy_horizon_stats(proxy)
+        proxy_vals = {h["years"]: h for h in proxy_stats} if proxy_stats else None
         for h in horizons:
             if h["annual_return"] is not None:
                 continue
             n = h["years"]
-            v = proxy_vals.get(n) if proxy_vals else None
+            ph = proxy_vals.get(n) if proxy_vals else None
+            v = ph["annual_return"] if ph else None
             if v is None and n in (1, 3, 5, 10):
-                # 实时代理取不到时，回退采集时落库的值
+                # 实时代理取不到时，回退采集时落库的值（无起止日期）
                 v = getattr(info, f"ret_{n}y", None)
             if v is not None:
                 h["annual_return"] = round(float(v), 4)
                 h["proxy"] = True
+                if ph:
+                    h["start_date"] = ph["start_date"]
+                    h["end_date"] = ph["end_date"]
 
     return {
         "as_of": rows[-1][0].isoformat(),
@@ -253,6 +269,8 @@ def etf_performance_horizons(
             h["annual_return"] = ih["annual_return"]
             h["price_pctile"] = ih["price_pctile"]
             h["samples"] = ih["samples"]
+            h["start_date"] = ih["start_date"]
+            h["end_date"] = ih["end_date"]
             h["source"] = "index"
     return horizons
 
