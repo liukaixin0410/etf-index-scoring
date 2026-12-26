@@ -109,8 +109,10 @@ def proxy_annualized(proxy_symbol: str) -> Optional[dict]:
 
 
 def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
-    """按自然年分组，返回 {year: {max_drawdown, range_gain, samples}}。
+    """按自然年分组，返回 {year: {year_return, max_drawdown, range_gain, samples}}。
 
+    - year_return：当年最后交易日收盘 / 上一年最后交易日收盘 − 1；
+      序列中最早一年因无上年末收盘，以当年首个交易日收盘为基准；
     - max_drawdown：年内“先峰后谷”的最大跌幅（≤0），基于日收盘价；
     - range_gain：(年内最高收盘 − 年内最低收盘) / 年内最低收盘（≥0，不分先后）。
     """
@@ -121,7 +123,9 @@ def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
             continue
         by_year.setdefault(d.year, []).append(c)
     out = {}
-    for y, cs in by_year.items():
+    prev_year_last = None
+    for y in sorted(by_year):
+        cs = by_year[y]
         peak = cs[0]
         mdd = 0.0
         for c in cs:
@@ -131,11 +135,16 @@ def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
             if dd < mdd:
                 mdd = dd
         lo = min(cs)
+        # 年度涨跌幅基准：优先上一年最后收盘；首年退化为当年首个收盘
+        base = prev_year_last if prev_year_last else cs[0]
+        year_return = cs[-1] / base - 1.0 if base else None
         out[y] = {
+            "year_return": round(year_return, 4) if year_return is not None else None,
             "max_drawdown": round(mdd, 4),
             "range_gain": round(max(cs) / lo - 1.0, 4),
             "samples": len(cs),
         }
+        prev_year_last = cs[-1]
     return out
 
 
@@ -164,6 +173,7 @@ def yearly_risk_stats(
             is_proxy = True
         out.append({
             "year": y,
+            "year_return": st["year_return"] if st else None,
             "max_drawdown": st["max_drawdown"] if st else None,
             "range_gain": st["range_gain"] if st else None,
             "samples": st["samples"] if st else 0,

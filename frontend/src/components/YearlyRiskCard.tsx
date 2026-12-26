@@ -12,6 +12,16 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
     { title: '年份', dataIndex: 'year', width: 96,
       render: (v: number, r) => `${v}${r.proxy ? ' *' : ''}` },
     { title: (
+        <Tooltip title="完整年度：上年末收盘 → 本年末收盘的涨跌幅；最近一年为年初至今（YTD）；最早年份以当年首个交易日为基准">
+          <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年度涨跌幅</span>
+        </Tooltip>
+      ),
+      dataIndex: 'year_return', align: 'right',
+      sorter: (a, b) => (a.year_return ?? 0) - (b.year_return ?? 0),
+      render: (v: number | null) => (
+        <b style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+      ) },
+    { title: (
         <Tooltip title="年内“先出现峰值、后跌到谷值”的最大跌幅，按日收盘价计算；0 表示当年未跌破前期高点">
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年内最大回撤</span>
         </Tooltip>
@@ -34,17 +44,18 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
   ]
 
   return (
-    <Card className="card fade-in-d3" style={{ marginBottom: 16 }} title="近 10 年逐年回撤 / 区间涨幅">
+    <Card className="card fade-in-d3" style={{ marginBottom: 16 }} title="近 10 年年度涨跌幅 / 回撤 / 区间涨幅">
       <Table<YearlyRisk>
         rowKey="year"
         size="small"
         pagination={false}
         dataSource={rows}
         columns={columns}
-        scroll={{ x: 360 }}
+        scroll={{ x: 480 }}
       />
       <div style={{ marginTop: 8, fontSize: 11, color: '#94a3b8', lineHeight: 1.7 }}>
         按自然年统计，最近一年为年初至今（YTD，非完整年度）；
+        年度涨跌幅为上年末收盘至本年末收盘（YTD 为最新收盘），
         最大回撤为年内峰值到之后谷值的最大跌幅，区间涨幅为(年内最高−年内最低)/最低。
         {hasProxy && <span>带 * 年份以同源美股 ETF 日线近似。</span>}
       </div>

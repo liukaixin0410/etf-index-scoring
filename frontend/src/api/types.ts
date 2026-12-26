@@ -197,6 +197,7 @@ export interface PerformanceHorizon {
 
 export interface YearlyRisk {
   year: number
+  year_return: number | null
   max_drawdown: number | null
   range_gain: number | null
   samples: number
