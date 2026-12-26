@@ -231,6 +231,10 @@ export interface YearlyRisk {
   range_gain: number | null
   samples: number
   proxy: boolean
+  mdd_peak_date: string | null
+  mdd_trough_date: string | null
+  range_low_date: string | null
+  range_high_date: string | null
 }
 
 export interface Performance {

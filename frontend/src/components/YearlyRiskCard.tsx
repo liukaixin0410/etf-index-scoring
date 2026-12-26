@@ -1,8 +1,18 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Card, Table, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Performance, YearlyRisk } from '../api/types'
 import { fmtAnnualized, retColor } from '../utils/format'
+
+const md = (iso: string | null) => (iso ? iso.slice(5) : '')
+
+function DateLine({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2, whiteSpace: 'nowrap', fontWeight: 400 }}>
+      {children}
+    </div>
+  )
+}
 
 export function YearlyRiskCard({ data }: { data: Performance | null }) {
   // 默认年份降序：最新年份（含 YTD）排在最前；不修改后端原始数组
@@ -23,30 +33,40 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年度涨跌幅</span>
         </Tooltip>
       ),
-      dataIndex: 'year_return', align: 'right',
+      dataIndex: 'year_return', align: 'right', width: 120,
       sorter: (a, b) => (a.year_return ?? 0) - (b.year_return ?? 0),
       render: (v: number | null) => (
         <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
       ) },
     { title: (
-        <Tooltip title="年内“先出现峰值、后跌到谷值”的最大跌幅，按日收盘价计算；0 表示当年未跌破前期高点">
+        <Tooltip title="年内“先出现峰值、后跌到谷值”的最大跌幅，按日收盘价计算；0 表示当年未跌破前期高点。数值下方为峰值日→谷底日（实际出现的交易日，显示月-日）">
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年内最大回撤</span>
         </Tooltip>
       ),
-      dataIndex: 'max_drawdown', align: 'right',
+      dataIndex: 'max_drawdown', align: 'right', width: 170,
       sorter: (a, b) => (a.max_drawdown ?? 0) - (b.max_drawdown ?? 0),
-      render: (v: number | null) => (
-        <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+      render: (v: number | null, r: YearlyRisk) => (
+        <div>
+          <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+          {r.mdd_peak_date && r.mdd_trough_date && (
+            <DateLine>峰 {md(r.mdd_peak_date)} → 谷 {md(r.mdd_trough_date)}</DateLine>
+          )}
+        </div>
       ) },
     { title: (
-        <Tooltip title="(年内最高收盘价 − 年内最低收盘价) / 年内最低收盘价，不区分高低点先后">
+        <Tooltip title="(年内最高收盘价 − 年内最低收盘价) / 年内最低收盘价，不区分高低点先后。数值下方为最低收盘日与最高收盘日（实际出现的交易日，显示月-日），两者时间先后可能相反">
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年内最大区间涨幅</span>
         </Tooltip>
       ),
-      dataIndex: 'range_gain', align: 'right',
+      dataIndex: 'range_gain', align: 'right', width: 170,
       sorter: (a, b) => (a.range_gain ?? 0) - (b.range_gain ?? 0),
-      render: (v: number | null) => (
-        <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+      render: (v: number | null, r: YearlyRisk) => (
+        <div>
+          <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+          {r.range_low_date && r.range_high_date && (
+            <DateLine>低 {md(r.range_low_date)} · 高 {md(r.range_high_date)}</DateLine>
+          )}
+        </div>
       ) },
   ]
 
@@ -58,12 +78,14 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
         pagination={false}
         dataSource={rows}
         columns={columns}
-        scroll={{ x: 480 }}
+        scroll={{ x: 620 }}
+        showSorterTooltip={false}
       />
       <div style={{ marginTop: 8, fontSize: 11, color: '#94a3b8', lineHeight: 1.7 }}>
         按自然年统计，最近一年为年初至今（YTD，非完整年度）；
         年度涨跌幅为上年末收盘至本年末收盘（YTD 为最新收盘），
-        最大回撤为年内峰值到之后谷值的最大跌幅，区间涨幅为(年内最高−年内最低)/最低。
+        最大回撤为年内峰值到之后谷值的最大跌幅（下方「峰→谷」为两个极值的实际交易日），
+        区间涨幅为(年内最高−年内最低)/最低（下方「低·高」为最低、最高收盘的实际交易日，先后可能相反）。
         上方「历史回测」的近 N 年从 N 年前那一年 1 月首个交易日起算（含今年），
         与本表以上一年末收盘为起点的自然年口径相差第一个交易日，不能直接连乘对齐；
         年化按 N 年复利开方，也不是各年度涨跌幅直接相加。

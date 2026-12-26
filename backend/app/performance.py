@@ -140,42 +140,64 @@ def proxy_annualized(proxy_symbol: str) -> Optional[dict]:
 
 
 def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
-    """按自然年分组，返回 {year: {year_return, max_drawdown, range_gain, samples}}。
+    """按自然年分组，返回每年的收益/回撤/振幅及极值发生日期。
 
+    字段：
     - year_return：当年最后交易日收盘 / 上一年最后交易日收盘 − 1；
       序列中最早一年因无上年末收盘，以当年首个交易日收盘为基准；
     - max_drawdown：年内“先峰后谷”的最大跌幅（≤0），基于日收盘价；
-    - range_gain：(年内最高收盘 − 年内最低收盘) / 年内最低收盘（≥0，不分先后）。
+      mdd_peak_date/mdd_trough_date 为峰、谷收盘实际出现的交易日；
+      全年未下跌（mdd=0）时两个日期为 None；
+    - range_gain：(年内最高收盘 − 年内最低收盘) / 年内最低收盘（≥0，不分先后）；
+      range_low_date/range_high_date 为最低、最高收盘实际出现的交易日
+      （两者时间先后不固定，前端不得据此假设涨跌顺序）。
+    极值并列时取最早出现的交易日。
     """
     by_year: dict = {}
     for d, c in rows:
         c = float(c)
         if c is None or c <= 0:
             continue
-        by_year.setdefault(d.year, []).append(c)
+        by_year.setdefault(d.year, []).append((d, c))
     out = {}
     prev_year_last = None
     for y in sorted(by_year):
-        cs = by_year[y]
-        peak = cs[0]
+        series = by_year[y]  # 日期升序
+        peak, peak_date = series[0][1], series[0][0]
         mdd = 0.0
-        for c in cs:
+        trough_date = None
+        mdd_peak_date = None  # 最深回撤对应的峰必须与谷配对，不能被之后的新高覆盖
+        for d, c in series:
             if c > peak:
-                peak = c
+                peak, peak_date = c, d
             dd = c / peak - 1.0
             if dd < mdd:
                 mdd = dd
-        lo = min(cs)
+                trough_date = d
+                mdd_peak_date = peak_date
+        lo, lo_date = series[0][1], series[0][0]
+        hi, hi_date = series[0][1], series[0][0]
+        for d, c in series[1:]:
+            if c < lo:
+                lo, lo_date = c, d
+            if c > hi:
+                hi, hi_date = c, d
         # 年度涨跌幅基准：优先上一年最后收盘；首年退化为当年首个收盘
-        base = prev_year_last if prev_year_last else cs[0]
-        year_return = cs[-1] / base - 1.0 if base else None
+        base = prev_year_last if prev_year_last else series[0][1]
+        last_close = series[-1][1]
+        year_return = last_close / base - 1.0 if base else None
+        has_drawdown = trough_date is not None
         out[y] = {
             "year_return": round(year_return, 4) if year_return is not None else None,
             "max_drawdown": round(mdd, 4),
-            "range_gain": round(max(cs) / lo - 1.0, 4),
-            "samples": len(cs),
+            "range_gain": round(hi / lo - 1.0, 4),
+            "samples": len(series),
+            "mdd_peak_date": mdd_peak_date.isoformat() if has_drawdown else None,
+            "mdd_trough_date": trough_date.isoformat() if has_drawdown else None,
+            "range_low_date": lo_date.isoformat(),
+            "range_high_date": hi_date.isoformat(),
         }
-        prev_year_last = cs[-1]
+        prev_year_last = last_close
     return out
 
 
@@ -209,6 +231,10 @@ def yearly_risk_stats(
             "range_gain": st["range_gain"] if st else None,
             "samples": st["samples"] if st else 0,
             "proxy": is_proxy,
+            "mdd_peak_date": st["mdd_peak_date"] if st else None,
+            "mdd_trough_date": st["mdd_trough_date"] if st else None,
+            "range_low_date": st["range_low_date"] if st else None,
+            "range_high_date": st["range_high_date"] if st else None,
         })
     return out
 
