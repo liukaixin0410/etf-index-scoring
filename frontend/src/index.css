@@ -136,6 +136,9 @@ a { color: inherit; text-decoration: none; }
 .score-big { font-weight: 800; line-height: 1; }
 .score-cell { font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* 数值单元格强制单行（如 +10.02% 不允许百分号换行） */
+.num-nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
 /* 四维简版：纯文字数字 2×2 */
 .dim-mini-text {
   display: grid;
@@ -195,6 +198,7 @@ a { color: inherit; text-decoration: none; }
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
   line-height: 1.25;
+  white-space: nowrap;
 }
 .kpi-sub {
   font-size: 11px;

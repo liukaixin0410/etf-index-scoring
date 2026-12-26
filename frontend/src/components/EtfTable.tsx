@@ -62,7 +62,7 @@ export function EtfTable({ data, loading }: { data: EtfListItem[]; loading: bool
       align: 'center',
       sorter: (a, b) => (a.premium_pct ?? -999) - (b.premium_pct ?? -999),
       render: (v: number) => (
-        <span style={{ fontWeight: 700, color: premiumColor(v) }}>{fmtPremiumPct(v)}</span>
+        <span className="num-nowrap" style={{ fontWeight: 700, color: premiumColor(v) }}>{fmtPremiumPct(v)}</span>
       ),
     },
     {
@@ -113,7 +113,7 @@ export function EtfTable({ data, loading }: { data: EtfListItem[]; loading: bool
           (((a as unknown as Record<string, number | null>)[`ret_${yr}`]) ?? -99) -
           (((b as unknown as Record<string, number | null>)[`ret_${yr}`]) ?? -99),
         render: (v: number | null) => (
-          <span style={{ fontWeight: 600, color: retColor(v) }}>{fmtAnnualized(v)}</span>
+          <span className="num-nowrap" style={{ fontWeight: 600, color: retColor(v) }}>{fmtAnnualized(v)}</span>
         ),
       }
     })),

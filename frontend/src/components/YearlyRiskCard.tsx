@@ -26,7 +26,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
       dataIndex: 'year_return', align: 'right',
       sorter: (a, b) => (a.year_return ?? 0) - (b.year_return ?? 0),
       render: (v: number | null) => (
-        <b style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+        <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
       ) },
     { title: (
         <Tooltip title="年内“先出现峰值、后跌到谷值”的最大跌幅，按日收盘价计算；0 表示当年未跌破前期高点">
@@ -36,7 +36,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
       dataIndex: 'max_drawdown', align: 'right',
       sorter: (a, b) => (a.max_drawdown ?? 0) - (b.max_drawdown ?? 0),
       render: (v: number | null) => (
-        <b style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+        <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
       ) },
     { title: (
         <Tooltip title="(年内最高收盘价 − 年内最低收盘价) / 年内最低收盘价，不区分高低点先后">
@@ -46,7 +46,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
       dataIndex: 'range_gain', align: 'right',
       sorter: (a, b) => (a.range_gain ?? 0) - (b.range_gain ?? 0),
       render: (v: number | null) => (
-        <b style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+        <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
       ) },
   ]
 

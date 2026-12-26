@@ -29,7 +29,7 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
     { title: '年化收益率', dataIndex: 'annual_return', align: 'right', width: 110,
       sorter: (a, b) => (a.annual_return ?? -9) - (b.annual_return ?? -9),
       render: (v: number | null) => (
-        <b style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
+        <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
       ) },
     { title: (
         <Tooltip title="当前收盘价在该区间全部交易日收盘价中的百分位：绿色＝处于区间低位（≤30%），红色＝高位（≥70%）；样本不足不显示">
@@ -39,7 +39,7 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
       dataIndex: 'price_pctile', align: 'right', width: 110,
       sorter: (a, b) => (a.price_pctile ?? -1) - (b.price_pctile ?? -1),
       render: (v: number | null) => (
-        <span style={{ color: pctileColor(v), fontWeight: v == null ? 400 : 600 }}>{fmtPctile(v)}</span>
+        <span className="num-nowrap" style={{ color: pctileColor(v), fontWeight: v == null ? 400 : 600 }}>{fmtPctile(v)}</span>
       ) },
   ]
   return (

@@ -75,7 +75,7 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
       align: 'center',
       sorter: (a, b) => (a.certainty_factor ?? -1) - (b.certainty_factor ?? -1),
       render: (v: number) => (
-        <span style={{ fontWeight: 700, color: certColor(v) }}>{fmtCert(v)}</span>
+        <span className="num-nowrap" style={{ fontWeight: 700, color: certColor(v) }}>{fmtCert(v)}</span>
       ),
     },
     {
@@ -113,14 +113,14 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
       title: `近${n}年年化`,
       dataIndex: `ret_${n}y` as 'ret_1y',
       key: `ret_${n}y`,
-      width: 84,
+      width: 92,
       align: 'center',
       className: 'hide-mobile',
       sorter: (a, b) =>
         (((a as unknown as Record<string, number | null>)[`ret_${n}y`]) ?? -9) -
         (((b as unknown as Record<string, number | null>)[`ret_${n}y`]) ?? -9),
       render: (v: number | null) => (
-        <span style={{ fontWeight: 600, color: retColor(v) }}>{fmtAnnualized(v)}</span>
+        <span className="num-nowrap" style={{ fontWeight: 600, color: retColor(v) }}>{fmtAnnualized(v)}</span>
       ),
     }))),
     {

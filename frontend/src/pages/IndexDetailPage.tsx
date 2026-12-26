@@ -293,7 +293,7 @@ const annualizedGroup: ColumnsType<IndexComponent>[number] = {
   title: '个股年化收益（自身日线，近 1–20 年）',
   children: Array.from({ length: 20 }, (_, i) => i + 1).map((y) => ({
     title: `${y}年`,
-    width: 66,
+    width: 90,
     align: 'center' as const,
     sorter: (a: IndexComponent, b: IndexComponent) =>
       (annualReturnOf(a, y) ?? -9999) - (annualReturnOf(b, y) ?? -9999),
@@ -301,7 +301,7 @@ const annualizedGroup: ColumnsType<IndexComponent>[number] = {
       const v = annualReturnOf(r, y)
       return v == null
         ? <span style={{ color: '#cbd5e1' }}>—</span>
-        : <span style={{ color: retColor(v), fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtAnnualized(v)}</span>
+        : <span className="num-nowrap" style={{ color: retColor(v), fontWeight: 600 }}>{fmtAnnualized(v)}</span>
     },
   })),
 }
