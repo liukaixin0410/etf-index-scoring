@@ -1,15 +1,22 @@
+import { useMemo } from 'react'
 import { Card, Table, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Performance, YearlyRisk } from '../api/types'
 import { fmtAnnualized, retColor } from '../utils/format'
 
 export function YearlyRiskCard({ data }: { data: Performance | null }) {
-  const rows = data?.yearly
-  if (!rows || rows.length === 0) return null
+  // 默认年份降序：最新年份（含 YTD）排在最前；不修改后端原始数组
+  const rows = useMemo(
+    () => [...(data?.yearly ?? [])].sort((a, b) => b.year - a.year),
+    [data],
+  )
+  if (rows.length === 0) return null
   const hasProxy = rows.some((r) => r.proxy)
 
   const columns: ColumnsType<YearlyRisk> = [
     { title: '年份', dataIndex: 'year', width: 96,
+      sorter: (a, b) => a.year - b.year,
+      defaultSortOrder: 'descend',
       render: (v: number, r) => `${v}${r.proxy ? ' *' : ''}` },
     { title: (
         <Tooltip title="完整年度：上年末收盘 → 本年末收盘的涨跌幅；最近一年为年初至今（YTD）；最早年份以当年首个交易日为基准">
