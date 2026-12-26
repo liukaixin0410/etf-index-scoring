@@ -220,6 +220,25 @@ def yearly_risk_stats(
     return out
 
 
+def price_history(
+    rows: Sequence[Tuple[date, float]], years: int = 20
+) -> List[Tuple[str, float]]:
+    """近 years 年（滚动窗口，含当前未结束年度，截至最新交易日）日线收盘序列。
+
+    用于详情页价格走势图；历史不足 years 年时返回全部可得数据。
+    返回 [[ISO日期, 收盘价], ...]，日期升序。
+    """
+    clean = [(d, float(c)) for d, c in rows if c is not None and float(c) > 0]
+    if not clean:
+        return []
+    last_date = clean[-1][0]
+    try:
+        cutoff = last_date.replace(year=last_date.year - years)
+    except ValueError:  # 2/29 回退
+        cutoff = last_date.replace(year=last_date.year - years, day=28)
+    return [(d.isoformat(), round(c, 2)) for d, c in clean if d >= cutoff]
+
+
 def index_performance(db: Session, code: str) -> Optional[dict]:
     rows = (db.query(M.IndexDailyBar.trade_date, M.IndexDailyBar.close)
             .filter_by(index_code=code)
@@ -254,6 +273,7 @@ def index_performance(db: Session, code: str) -> Optional[dict]:
         "as_of": rows[-1][0].isoformat(),
         "horizons": horizons,
         "yearly": yearly_risk_stats(rows, proxy),
+        "price_history": price_history(rows),
         "proxy_note": "部分长周期年化以同源美股 ETF 近似" if proxy else None,
     }
 

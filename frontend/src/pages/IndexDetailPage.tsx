@@ -17,6 +17,7 @@ import { ScoreBreakdownTable } from '../components/ScoreBreakdownTable'
 import { KpiItem, KpiBlock, SoftTag } from '../components/Kpi'
 import { PerformanceCard } from '../components/PerformanceCard'
 import { YearlyRiskCard } from '../components/YearlyRiskCard'
+import { PriceChart } from '../components/PriceChart'
 import { EtfTable } from '../components/EtfTable'
 
 export default function IndexDetailPage() {
@@ -87,6 +88,20 @@ export default function IndexDetailPage() {
           </SoftTag>
         )}
       </div>
+
+      {/* ===== 近 20 年价格走势图（页面最上方第一张图） ===== */}
+      {d.performance?.price_history && d.performance.price_history.length >= 2 && (
+        <div className="card card-pad" style={{ marginBottom: 16 }}>
+          <div className="section-title">
+            近 20 年价格走势
+            <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 400, marginLeft: 10 }}>
+              {d.performance.price_history[0][0]} → {d.performance.price_history[d.performance.price_history.length - 1][0]}
+              {' · '}指数日线收盘 · 悬停查看当日价格，滚轮/滑块可缩放
+            </span>
+          </div>
+          <PriceChart data={d.performance.price_history} />
+        </div>
+      )}
 
       {/* ===== 核心指标总览条（一屏看全，无折叠） ===== */}
       <div className="card card-pad" style={{ marginBottom: 16 }}>

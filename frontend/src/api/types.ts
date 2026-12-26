@@ -237,6 +237,7 @@ export interface Performance {
   as_of: string
   horizons: PerformanceHorizon[]
   yearly?: YearlyRisk[] | null
+  price_history?: [string, number][] | null
   proxy_note: string | null
 }
 
