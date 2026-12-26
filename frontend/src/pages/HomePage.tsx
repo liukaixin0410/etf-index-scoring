@@ -4,10 +4,19 @@ import {
 } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { fetchTop } from '../api/client'
-import type { TopResponse } from '../api/types'
+import type { TopResponse, IndexListItem } from '../api/types'
 import { IndexTable } from '../components/IndexTable'
 import { EtfTable } from '../components/EtfTable'
 import { RulesSection } from '../components/RulesSection'
+
+// 策略 tab key → 指数类型（与后端 STRATEGY_TABS 保持一致；静态站本地过滤用）
+const STRATEGY_TYPE: Record<string, string> = {
+  broad: '宽基价值型',
+  growth: '成长科技型',
+  cycle: '周期行业型',
+  overseas_value: '海外价值型',
+  overseas_growth: '海外成长型',
+}
 
 type ViewKey = 'index' | 'etf' | 'compare'
 
@@ -29,10 +38,19 @@ export default function HomePage() {
   const [horizon, setHorizon] = useState<number>(3)
   const [threshold, setThreshold] = useState<number | null>(null)
 
+  // 静态站（GitHub Pages）没有动态后端，始终拉全量，策略/市场/门槛全部本地过滤
+  const staticJson = import.meta.env.VITE_STATIC_JSON === '1'
+
   const load = () => {
-    setLoading(true)
+    if (!data) setLoading(true)
     setError(null)
-    fetchTop({ view: 'compare', strategy, orderBy: 'total_score', orderDir: 'desc', limit: 2000 })
+    fetchTop({
+      view: 'compare',
+      strategy: staticJson ? 'all' : strategy,
+      orderBy: 'total_score',
+      orderDir: 'desc',
+      limit: 2000,
+    })
       .then(setData)
       .catch((e) => setError(e instanceof Error ? e.message : '加载失败'))
       .finally(() => setLoading(false))
@@ -55,8 +73,10 @@ export default function HomePage() {
     return [{ value: 'all', label: '全部市场' }, ...Array.from(set).sort().map((m) => ({ value: m, label: m }))]
   }, [data])
 
-  function passFilter<T extends { market: string | null }>(item: T): boolean {
+  function passFilter<T extends { market: string | null; index_type: string | null }>(item: T): boolean {
     if (market !== 'all' && item.market !== market) return false
+    const typeName = STRATEGY_TYPE[strategy]
+    if (typeName && item.index_type !== typeName) return false
     if (threshold != null) {
       const r = retOf(item as unknown as { ret_1y: number | null }, horizon)
       if (r == null || r < threshold / 100) return false
@@ -93,12 +113,30 @@ export default function HomePage() {
 
   const meta = data!.meta
   const banner = data!.banner
-  const tabs = [
-    { key: 'all', label: '全部' },
-    ...meta.strategy_tabs.map((t) => ({ key: t.key, label: t.label })),
-  ]
+  // 后端 strategy_tabs 已含「全部(all)」，直接使用避免重复
+  const tabs = meta.strategy_tabs.map((t) => ({ key: t.key, label: t.label }))
 
-  const bannerColor = banner?.quadrant_color ?? '#0369a1'
+  // 顶部横幅跟随当前筛选条件（静态站无后端过滤，需在本地重算最高分）
+  const activeBanner = useMemo(() => {
+    let best: IndexListItem | null = null
+    for (const x of filteredIndexes) {
+      if (x.total_score != null && (!best || x.total_score > (best.total_score ?? -Infinity))) {
+        best = x
+      }
+    }
+    if (!best) return null
+    return {
+      index_code: best.index_code,
+      index_name: best.index_name,
+      total_score: best.total_score,
+      strategy_quadrant: best.strategy_quadrant,
+      quadrant_color: best.quadrant_color,
+      position_advice: best.position_advice,
+      grade_label: best.grade_label,
+    }
+  }, [filteredIndexes])
+
+  const bannerColor = activeBanner?.quadrant_color ?? banner?.quadrant_color ?? '#0369a1'
 
   const countText = () => {
     if (view === 'index') return `命中 ${filteredIndexes.length} / ${data!.indexes.length} 只指数`
@@ -109,20 +147,20 @@ export default function HomePage() {
   return (
     <div className="fade-in">
       {/* ===== 今日最强信号 ===== */}
-      {banner && (
+      {activeBanner && (
         <div className="banner" style={{ borderLeftColor: bannerColor }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
             <div>
               <div className="banner-label">今日最强信号</div>
-              <div className="banner-name">{banner.index_name}</div>
+              <div className="banner-name">{activeBanner.index_name}</div>
               <div style={{ marginTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {banner.grade_label && <span className="banner-quad">{banner.grade_label}</span>}
-                {banner.strategy_quadrant && <span className="banner-quad">{banner.strategy_quadrant}</span>}
-                {banner.position_advice && <span className="banner-quad">建议仓位：{banner.position_advice}</span>}
+                {activeBanner.grade_label && <span className="banner-quad">{activeBanner.grade_label}</span>}
+                {activeBanner.strategy_quadrant && <span className="banner-quad">{activeBanner.strategy_quadrant}</span>}
+                {activeBanner.position_advice && <span className="banner-quad">建议仓位：{activeBanner.position_advice}</span>}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div className="banner-score" style={{ color: bannerColor }}>{banner.total_score?.toFixed(1) ?? '—'}</div>
+              <div className="banner-score" style={{ color: bannerColor }}>{activeBanner.total_score?.toFixed(1) ?? '—'}</div>
               <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>综合评分（满分 100）</div>
             </div>
           </div>
