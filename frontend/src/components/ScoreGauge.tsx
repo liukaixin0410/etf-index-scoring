@@ -23,12 +23,12 @@ export function ScoreGauge({ value, height = 180, label }: Props) {
         center: ['50%', '62%'],
         progress: {
           show: true,
-          width: 14,
+          width: 10,
           roundCap: true,
           itemStyle: { color },
         },
         axisLine: {
-          lineStyle: { width: 14, color: [[1, '#eef2f7']] },
+          lineStyle: { width: 10, color: [[1, '#eef2f7']] },
         },
         pointer: { show: false },
         axisTick: { show: false },
@@ -46,8 +46,8 @@ export function ScoreGauge({ value, height = 180, label }: Props) {
         top: '58%',
         style: {
           text: value == null ? '—' : value.toFixed(1),
-          fontSize: 40,
-          fontWeight: 800,
+          fontSize: 34,
+          fontWeight: 700,
           fill: color,
           textAlign: 'center',
         },

@@ -1,6 +1,7 @@
-import { Progress, Tag } from 'antd'
+import { Progress } from 'antd'
 import { scoreColor } from '../theme/tokens'
 import { fmtScore } from '../utils/format'
+import { SoftTag } from './Kpi'
 
 interface Props {
   score: number | null
@@ -32,7 +33,7 @@ export function BargainPanel({ score, grade, safety, oversold, capital, compact 
           </div>
           <div>
             <div style={{ fontSize: 12, color: '#64748b' }}>买入时机分</div>
-            {grade && <Tag color={color} style={{ marginTop: 3 }}>{grade}</Tag>}
+            {grade && <SoftTag color={color} style={{ marginTop: 3 }}>{grade}</SoftTag>}
           </div>
         </div>
         <div style={{ width: '100%', minWidth: 0 }}>
@@ -66,7 +67,7 @@ export function BargainPanel({ score, grade, safety, oversold, capital, compact 
           {fmtScore(score, 0)}
         </div>
         <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>买入时机分</div>
-        {grade && <Tag color={color} style={{ marginTop: 6 }}>{grade}</Tag>}
+        {grade && <SoftTag color={color} style={{ marginTop: 6 }}>{grade}</SoftTag>}
       </div>
       <div style={{ flex: 1, minWidth: 240 }}>
         {FACTORS.map((f) => {

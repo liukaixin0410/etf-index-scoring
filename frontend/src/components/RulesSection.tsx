@@ -66,11 +66,11 @@ export function RulesSection() {
               {d.quadrants.map((q) => (
                 <Col xs={24} sm={12} key={q.key}>
                   <div style={{
-                    borderRadius: 10, padding: '10px 12px',
-                    background: `${q.color ?? '#0ea5e9'}14`,
-                    border: `1px solid ${q.color ?? '#0ea5e9'}55`,
+                    borderRadius: 8, padding: '10px 12px',
+                    background: '#fafafa',
+                    border: '1px solid var(--line)',
                   }}>
-                    <div style={{ fontWeight: 700, color: q.color ?? '#0f172a', fontSize: 13 }}>{q.name}</div>
+                    <div style={{ fontWeight: 600, color: '#1f2937', fontSize: 13 }}>{q.name}</div>
                     <div style={{ fontSize: 12, color: '#475569', marginTop: 4, lineHeight: 1.6 }}>{q.position}</div>
                   </div>
                 </Col>
@@ -84,8 +84,8 @@ export function RulesSection() {
             <Row gutter={[8, 8]}>
               {d.grades.map((g) => (
                 <Col key={g.label} xs={8} sm={6}>
-                  <div style={{ textAlign: 'center', borderRadius: 10, padding: '8px 4px', background: `${g.color}14`, border: `1px solid ${g.color}55` }}>
-                    <div style={{ fontWeight: 800, color: g.color, fontSize: 16 }}>{g.label}</div>
+                  <div style={{ textAlign: 'center', borderRadius: 8, padding: '8px 4px', background: '#fafafa', border: '1px solid var(--line)' }}>
+                    <div style={{ fontWeight: 700, color: g.color, fontSize: 16 }}>{g.label}</div>
                     <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{g.min} 分以上</div>
                   </div>
                 </Col>

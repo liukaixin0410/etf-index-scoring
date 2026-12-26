@@ -1,13 +1,13 @@
 :root {
-  --bg: #f4f6fa;
+  --bg: #f6f7f9;
   --card: #ffffff;
-  --ink: #0f172a;
-  --ink-2: #475569;
-  --ink-3: #94a3b8;
-  --line: #e6eaf2;
-  --brand: #0ea5e9;
+  --ink: #1f2937;
+  --ink-2: #4b5563;
+  --ink-3: #9ca3af;
+  --line: #e5e7eb;
+  --brand: #0284c7;
   --brand-deep: #0369a1;
-  --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 * { box-sizing: border-box; }
@@ -52,15 +52,14 @@ a { color: inherit; text-decoration: none; }
   white-space: nowrap;
 }
 .brand-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--brand);
   display: grid;
   place-items: center;
   color: #fff;
-  font-size: 18px;
-  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+  font-size: 16px;
 }
 .brand-title { font-size: 17px; font-weight: 700; letter-spacing: 0.5px; }
 .brand-sub { font-size: 11px; color: var(--ink-3); }
@@ -87,55 +86,50 @@ a { color: inherit; text-decoration: none; }
   line-height: 1.8;
 }
 
-/* 卡片 */
+/* 卡片：细边框 + 极轻阴影 */
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 10px;
   box-shadow: var(--shadow);
 }
-.card-pad { padding: 18px 20px; }
+.card-pad { padding: 16px 18px; }
 
 .section-title {
-  font-size: 15px;
-  font-weight: 700;
-  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 12px;
   display: flex;
   align-items: center;
   gap: 8px;
+  color: #111827;
 }
 
-/* 顶部横幅 */
+/* 顶部横幅：白底 + 左侧语义色条，素净不渐变 */
 .banner {
-  border-radius: 16px;
-  padding: 22px 24px;
-  color: #fff;
+  border-radius: 10px;
+  padding: 16px 20px;
+  color: var(--ink);
   position: relative;
-  overflow: hidden;
-  margin-bottom: 18px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  margin-bottom: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  box-shadow: var(--shadow);
 }
-.banner::after {
-  content: "";
-  position: absolute;
-  right: -60px;
-  top: -60px;
-  width: 240px;
-  height: 240px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-}
-.banner-label { font-size: 13px; opacity: 0.9; letter-spacing: 1px; }
-.banner-name { font-size: 26px; font-weight: 800; margin: 4px 0 2px; }
-.banner-score { font-size: 40px; font-weight: 800; line-height: 1; }
+.banner-label { font-size: 12px; color: var(--ink-3); letter-spacing: 1px; }
+.banner-name { font-size: 22px; font-weight: 700; margin: 4px 0 6px; color: var(--ink); }
+.banner-score { font-size: 34px; font-weight: 700; line-height: 1; color: var(--ink); }
 .banner-quad {
   display: inline-block;
-  margin-top: 10px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
-  font-weight: 600;
-  font-size: 13px;
+  margin-top: 0;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: #f3f4f6;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-weight: 500;
+  font-size: 12px;
 }
 
 /* 评分大号数字 */
@@ -154,19 +148,11 @@ a { color: inherit; text-decoration: none; }
 .dim-row-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
 .dim-row-head b { font-variant-numeric: tabular-nums; }
 
-/* 淡入。结束帧不声明 transform：视觉等同 translateY(0)，但动画结束后不残留
-   transform，避免祖先元素成为内部 position:fixed（antd 吸顶表头）的包含块 */
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; }
-}
-.fade-in { animation: fadeUp 0.35s ease both; }
-.fade-in-d1 { animation-delay: 0.05s; }
-.fade-in-d2 { animation-delay: 0.1s; }
-.fade-in-d3 { animation-delay: 0.15s; }
+/* 精简风格：不做入场动画与悬浮位移，保持专业、安静 */
+.fade-in { }
+.fade-in-d1, .fade-in-d2, .fade-in-d3 { }
 
-.clickable { cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; }
-.clickable:hover { transform: translateY(-1px); }
+.clickable { cursor: pointer; }
 
 /* ===== 详情页 KPI 总览条 ===== */
 .kpi-grid {
@@ -175,38 +161,38 @@ a { color: inherit; text-decoration: none; }
   gap: 10px;
 }
 .kpi-item {
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
-  border-radius: 10px;
-  padding: 9px 12px;
+  background: #fafafa;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 11px;
   min-width: 0;
 }
 .kpi-label {
   font-size: 11px;
-  color: #64748b;
+  color: var(--ink-3);
   display: flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
 }
 .kpi-value {
-  font-size: 18px;
-  font-weight: 700;
-  color: #0f172a;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
   line-height: 1.25;
 }
 .kpi-sub {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--ink-3);
   margin-top: 2px;
   line-height: 1.4;
 }
 .kpi-block {
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
-  border-radius: 10px;
+  background: #fafafa;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   padding: 10px 12px;
   height: 100%;
 }

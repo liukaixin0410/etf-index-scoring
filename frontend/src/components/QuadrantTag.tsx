@@ -1,5 +1,5 @@
-import { Tag } from 'antd'
 import { quadrantColor } from '../theme/tokens'
+import { SoftTag } from './Kpi'
 
 interface Props {
   name?: string | null
@@ -7,23 +7,13 @@ interface Props {
   size?: 'small' | 'default'
 }
 
-// 四象限策略指令标签
+// 四象限策略指令标签：灰底细边框 + 语义色文字（素净风格）
 export function QuadrantTag({ name, color, size = 'default' }: Props) {
-  if (!name) return <span style={{ color: '#94a3b8' }}>—</span>
+  if (!name) return <span style={{ color: '#9ca3af' }}>—</span>
   const c = quadrantColor(name, color)
   return (
-    <Tag
-      color={c}
-      style={{
-        margin: 0,
-        fontWeight: 600,
-        borderRadius: 999,
-        fontSize: size === 'small' ? 11 : 12,
-        padding: size === 'small' ? '0 8px' : '2px 10px',
-        border: 'none',
-      }}
-    >
+    <SoftTag color={c} style={{ fontSize: size === 'small' ? 11 : 12 }}>
       {name}
-    </Tag>
+    </SoftTag>
   )
 }

@@ -9,7 +9,7 @@ import {
 } from '../utils/format'
 import { ScoreGauge } from '../components/ScoreGauge'
 import { ScoreBreakdownTable } from '../components/ScoreBreakdownTable'
-import { KpiItem, KpiBlock } from '../components/Kpi'
+import { KpiItem, KpiBlock, SoftTag } from '../components/Kpi'
 import { PerformanceCard } from '../components/PerformanceCard'
 import { YearlyRiskCard } from '../components/YearlyRiskCard'
 
@@ -63,9 +63,9 @@ export default function EtfDetailPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{info.etf_name}</h2>
             {s.grade_label && (
-              <Tag color={s.grade_color ?? 'default'} style={{ fontSize: 13, fontWeight: 700, padding: '2px 10px' }}>
+              <SoftTag color={s.grade_color} style={{ fontSize: 13 }}>
                 {s.grade_label}
-              </Tag>
+              </SoftTag>
             )}
             {d.premium_badge && (
               <Tooltip title={d.premium_badge.text}>
@@ -82,9 +82,9 @@ export default function EtfDetailPage() {
           </div>
         </div>
         {s.strategy_quadrant && (
-          <Tag color={s.quadrant_color ?? 'default'} style={{ fontSize: 14, padding: '6px 14px', fontWeight: 700 }}>
+          <SoftTag color={s.quadrant_color} style={{ fontSize: 13, padding: '2px 12px' }}>
             {s.strategy_quadrant}
-          </Tag>
+          </SoftTag>
         )}
       </div>
 
@@ -103,7 +103,7 @@ export default function EtfDetailPage() {
         <Row gutter={[12, 12]} align="stretch">
           <Col xs={24} md={6}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-              <ScoreGauge value={s.etf_total_score} height={150} label="综合评分" />
+              <ScoreGauge value={s.etf_total_score} height={132} label="综合评分" />
               <div style={{ marginTop: 4, fontSize: 13, color: '#475569' }}>
                 建议仓位 <b style={{ color: '#0f172a' }}>{s.position_advice ?? '—'}</b>
               </div>
@@ -132,7 +132,7 @@ export default function EtfDetailPage() {
                       <b style={{ fontSize: 14 }}>{ti.index_name}</b>
                       <span style={{ fontSize: 12, color: '#94a3b8' }}>{ti.index_code}</span>
                       {ti.strategy_quadrant && (
-                        <Tag color={ti.quadrant_color ?? 'default'} style={{ margin: 0 }}>{ti.strategy_quadrant}</Tag>
+                        <SoftTag color={ti.quadrant_color} style={{ margin: 0 }}>{ti.strategy_quadrant}</SoftTag>
                       )}
                       <b style={{ fontSize: 16, color: ti.grade_color ?? '#0369a1', marginLeft: 'auto' }}>
                         {fmtScore(ti.total_score)}

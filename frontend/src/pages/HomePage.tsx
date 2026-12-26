@@ -110,20 +110,20 @@ export default function HomePage() {
     <div className="fade-in">
       {/* ===== 今日最强信号 ===== */}
       {banner && (
-        <div className="banner" style={{ background: `linear-gradient(135deg, ${bannerColor}, #0f172a)` }}>
-          <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+        <div className="banner" style={{ borderLeftColor: bannerColor }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
             <div>
               <div className="banner-label">今日最强信号</div>
               <div className="banner-name">{banner.index_name}</div>
               <div style={{ marginTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {banner.grade_label && <span className="banner-quad" style={{ background: 'rgba(255,255,255,0.28)' }}>{banner.grade_label}</span>}
+                {banner.grade_label && <span className="banner-quad">{banner.grade_label}</span>}
                 {banner.strategy_quadrant && <span className="banner-quad">{banner.strategy_quadrant}</span>}
                 {banner.position_advice && <span className="banner-quad">建议仓位：{banner.position_advice}</span>}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div className="banner-score">{banner.total_score?.toFixed(1) ?? '—'}</div>
-              <div style={{ fontSize: 12, opacity: 0.85, marginTop: 4 }}>综合评分（满分 100）</div>
+              <div className="banner-score" style={{ color: bannerColor }}>{banner.total_score?.toFixed(1) ?? '—'}</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>综合评分（满分 100）</div>
             </div>
           </div>
         </div>

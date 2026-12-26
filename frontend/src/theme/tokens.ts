@@ -1,15 +1,15 @@
 // PRD v5.4.2 颜色系统（严格执行）
 export const COLORS = {
-  strong: '#22C55E', // 强烈关注 / 高分 ≥80
-  good: '#4ADE80', // 偏多 / 可操作 60-80
-  neutral: '#FACC15', // 中性 40-60
-  weak: '#FB923C', // 偏弱 / 谨慎 20-40
-  avoid: '#EF4444', // 回避 / 不操作 <20
-  goldenStart: '#F59E0B', // 黄金窗口渐变起
-  goldenEnd: '#FCD34D', // 黄金窗口渐变止
-  left: '#3B82F6', // 左侧机会
-  trend: '#F97316', // 趋势追高
-  double: '#DC2626', // 双重警告
+  strong: '#15803d', // 强烈关注 / 高分 ≥80
+  good: '#16a34a', // 偏多 / 可操作 60-80
+  neutral: '#ca8a04', // 中性 40-60
+  weak: '#ea580c', // 偏弱 / 谨慎 20-40
+  avoid: '#dc2626', // 回避 / 不操作 <20
+  goldenStart: '#d97706', // 黄金窗口
+  goldenEnd: '#d97706',
+  left: '#0284c7', // 左侧机会
+  trend: '#ea580c', // 趋势追高
+  double: '#dc2626', // 双重警告
 } as const
 
 // 综合评分 → 颜色

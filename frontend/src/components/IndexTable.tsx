@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import type { IndexListItem } from '../api/types'
 import { ScoreText } from './ScoreText'
 import { QuadrantTag } from './QuadrantTag'
+import { SoftTag } from './Kpi'
 import { DimMiniBars } from './DimMiniBars'
 import { SIGNAL_COLOR, quadrantColor } from '../theme/tokens'
 import { fmtCert, confidenceMark, fmtAnnualized, retColor } from '../utils/format'
@@ -30,8 +31,8 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
         <div>
           <div style={{ fontWeight: 600 }}>{r.index_name}</div>
           <div style={{ marginTop: 2 }}>
-            <Tag style={{ fontSize: 11, margin: 0 }}>{r.market}</Tag>
-            <Tag color="geekblue" style={{ fontSize: 11, margin: '0 0 0 4px' }}>{r.index_type}</Tag>
+            <Tag style={{ fontSize: 11, margin: 0, borderRadius: 4 }}>{r.market}</Tag>
+            <Tag style={{ fontSize: 11, margin: '0 0 0 4px', borderRadius: 4 }}>{r.index_type}</Tag>
           </div>
         </div>
       ),
@@ -103,9 +104,9 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
       width: 110,
       className: 'hide-mobile',
       render: (s: string) => (
-        <Tag color={SIGNAL_COLOR[s] || '#94a3b8'} style={{ margin: 0, borderRadius: 999 }}>
+        <SoftTag color={SIGNAL_COLOR[s] || '#6b7280'} style={{ margin: 0 }}>
           {s || '均衡区'}
-        </Tag>
+        </SoftTag>
       ),
     },
     ...([...Array(20)].map((_, i) => i + 1).map((n): ColumnsType<IndexListItem>[number] => ({
@@ -154,7 +155,7 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
       columns={columns}
       dataSource={data}
       loading={loading}
-      size="middle"
+      size="small"
       scroll={{ x: 2868 }}
       sticky={{ offsetHeader: 64 }}
       pagination={{

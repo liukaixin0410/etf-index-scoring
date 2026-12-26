@@ -14,7 +14,7 @@ import {
 import { ScoreGauge } from '../components/ScoreGauge'
 import { BargainPanel } from '../components/BargainPanel'
 import { ScoreBreakdownTable } from '../components/ScoreBreakdownTable'
-import { KpiItem, KpiBlock } from '../components/Kpi'
+import { KpiItem, KpiBlock, SoftTag } from '../components/Kpi'
 import { PerformanceCard } from '../components/PerformanceCard'
 import { YearlyRiskCard } from '../components/YearlyRiskCard'
 import { EtfTable } from '../components/EtfTable'
@@ -71,9 +71,9 @@ export default function IndexDetailPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{d.info.index_name}</h2>
             {s.grade_label && (
-              <Tag color={s.grade_color ?? 'default'} style={{ fontSize: 13, fontWeight: 700, padding: '2px 10px' }}>
+              <SoftTag color={s.grade_color} style={{ fontSize: 13 }}>
                 {s.grade_label}
-              </Tag>
+              </SoftTag>
             )}
             {d.health.penalty && <Tag color="error">健康度异常</Tag>}
           </div>
@@ -82,9 +82,9 @@ export default function IndexDetailPage() {
           </div>
         </div>
         {s.strategy_quadrant && (
-          <Tag color={s.quadrant_color ?? 'default'} style={{ fontSize: 14, padding: '6px 14px', fontWeight: 700 }}>
+          <SoftTag color={s.quadrant_color} style={{ fontSize: 13, padding: '2px 12px' }}>
             {s.strategy_quadrant}
-          </Tag>
+          </SoftTag>
         )}
       </div>
 
@@ -94,7 +94,7 @@ export default function IndexDetailPage() {
         <Row gutter={[12, 12]} align="stretch">
           <Col xs={24} md={6}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-              <ScoreGauge value={s.total_score} height={150} label="综合评分" />
+              <ScoreGauge value={s.total_score} height={132} label="综合评分" />
               <div style={{ marginTop: 4, fontSize: 13, color: '#475569' }}>
                 建议仓位 <b style={{ color: '#0f172a' }}>{s.position_advice ?? '—'}</b>
               </div>
@@ -128,9 +128,12 @@ export default function IndexDetailPage() {
               <KpiBlock title="估值-动量提示">
                 {s.dims.valuation != null && s.dims.tech != null ? (
                   <div style={{ fontSize: 12.5, color: '#334155', lineHeight: 1.6 }}>
-                    <Tag color={s.dims.valuation >= 60 && s.dims.tech <= 45 ? 'success' : s.dims.valuation < 40 ? 'warning' : 'default'} style={{ marginInlineEnd: 6 }}>
+                    <SoftTag
+                      color={s.dims.valuation >= 60 && s.dims.tech <= 45 ? '#16a34a' : s.dims.valuation < 40 ? '#ca8a04' : '#6b7280'}
+                      style={{ marginInlineEnd: 6 }}
+                    >
                       {s.dims.valuation >= 60 && s.dims.tech <= 45 ? '低估区' : s.dims.valuation < 40 ? '偏贵区' : '中性区'}
-                    </Tag>
+                    </SoftTag>
                     {s.dims.valuation >= 60 && s.dims.tech <= 45
                       ? '估值处于低位、趋势尚未反转，适合分批左侧布局，等待趋势确认后加仓。'
                       : s.dims.valuation < 40
