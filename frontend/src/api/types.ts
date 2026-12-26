@@ -58,6 +58,16 @@ export interface IndexListItem {
   ret_8y: number | null
   ret_9y: number | null
   ret_10y: number | null
+  ret_11y: number | null
+  ret_12y: number | null
+  ret_13y: number | null
+  ret_14y: number | null
+  ret_15y: number | null
+  ret_16y: number | null
+  ret_17y: number | null
+  ret_18y: number | null
+  ret_19y: number | null
+  ret_20y: number | null
   best_etf: BestEtf | null
   score_date: string | null
 }
@@ -72,9 +82,25 @@ export interface EtfListItem {
   market: string | null
   fund_scale: number | null
   ret_1y: number | null
+  ret_2y: number | null
   ret_3y: number | null
+  ret_4y: number | null
   ret_5y: number | null
+  ret_6y: number | null
+  ret_7y: number | null
+  ret_8y: number | null
+  ret_9y: number | null
   ret_10y: number | null
+  ret_11y: number | null
+  ret_12y: number | null
+  ret_13y: number | null
+  ret_14y: number | null
+  ret_15y: number | null
+  ret_16y: number | null
+  ret_17y: number | null
+  ret_18y: number | null
+  ret_19y: number | null
+  ret_20y: number | null
   fund_quality_score: number | null
   etf_total_score: number | null
   premium: number | null

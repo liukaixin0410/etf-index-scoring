@@ -44,7 +44,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
   ]
 
   return (
-    <Card className="card fade-in-d3" style={{ marginBottom: 16 }} title="近 10 年年度涨跌幅 / 回撤 / 区间涨幅">
+    <Card className="card fade-in-d3" style={{ marginBottom: 16 }} title="近 20 年年度涨跌幅 / 回撤 / 区间涨幅">
       <Table<YearlyRisk>
         rowKey="year"
         size="small"

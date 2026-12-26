@@ -159,23 +159,31 @@ def _index_item(row: M.IndexScoreDaily, info: Optional[M.IndexInfo],
         "bargain_score": _f(row.bargain_score),
         "bargain_grade": row.bargain_grade,
         "ret_1y": ann.get(1, _f(info.ret_1y) if info else None),
-        "ret_2y": ann.get(2),
-        "ret_3y": ann.get(3, _f(info.ret_3y) if info else None),
-        "ret_4y": ann.get(4),
-        "ret_5y": ann.get(5, _f(info.ret_5y) if info else None),
-        "ret_6y": ann.get(6),
-        "ret_7y": ann.get(7),
-        "ret_8y": ann.get(8),
-        "ret_9y": ann.get(9),
-        "ret_10y": ann.get(10, _f(info.ret_10y) if info else None),
+        **{
+            f"ret_{n}y": (
+                ann.get(n) if ann.get(n) is not None
+                else (_f(getattr(info, f"ret_{n}y", None)) if info else None)
+            )
+            for n in range(2, 21)
+        },
         "best_etf": best_etf,
         "score_date": _d(row.score_date),
     }
 
 
 def _etf_item(row: M.EtfScoreDaily, info: Optional[M.EtfInfo],
-              index_name: Optional[str], index_type: Optional[str] = None) -> dict:
+              index_name: Optional[str], index_type: Optional[str] = None,
+              ann: Optional[dict] = None) -> dict:
     badge = _premium_badge(row.premium_status)
+    ann = ann or {}
+    # 近 1 年用 ETF 自身；2~20 年优先取跟踪指数年化（规避 ETF 历史价格断层），
+    # 未传 ann（如关联/搜索场景）时回退采集时落库的 3/5/10 年字段。
+    ret_fields = {"ret_1y": _f(info.ret_1y) if info else None}
+    for n in range(2, 21):
+        v = ann.get(n)
+        if v is None and n in (3, 5, 10) and info is not None:
+            v = _f(getattr(info, f"ret_{n}y", None))
+        ret_fields[f"ret_{n}y"] = v
     return {
         "etf_code": row.etf_code,
         "etf_name": row.etf_name,
@@ -185,10 +193,7 @@ def _etf_item(row: M.EtfScoreDaily, info: Optional[M.EtfInfo],
         "etf_type": info.etf_type if info else None,
         "market": info.market if info else None,
         "fund_scale": _f(info.fund_scale) if info else None,
-        "ret_1y": _f(info.ret_1y) if info else None,
-        "ret_3y": _f(info.ret_3y) if info else None,
-        "ret_5y": _f(info.ret_5y) if info else None,
-        "ret_10y": _f(info.ret_10y) if info else None,
+        **ret_fields,
         "fund_quality_score": _f(row.fund_quality_score),
         "etf_total_score": _f(row.etf_total_score),
         "premium": _f(row.premium),
@@ -238,7 +243,7 @@ def _best_etf_map(db: Session, score_date: date) -> dict:
 # --------------------------------------------------------------------
 
 def _index_ann_map(db: Session, codes: list, idx_infos: dict) -> dict:
-    """批量计算每只指数近 1~10 年年化（小数）。
+    """批量计算每只指数近 1~20 年年化（小数）。
 
     一次 IN 查询日线并分组，避免逐指数查询；库内缺某年限时，1/3/5/10 用
     index_info（采集时已由 ann_proxy 补齐海外指数）回填，其余年限保持 None。
@@ -321,12 +326,15 @@ def get_top(
     if etf_date:
         q = db.query(M.EtfScoreDaily).filter_by(score_date=etf_date)
         q = q.order_by(direction(ETF_ORDER_COLS.get(order_by, ETF_ORDER_COLS["total"])))
-        for r in q.all():
-            if not _pass_strategy(r.index_code):
-                continue
+        etf_orm = [r for r in q.all() if _pass_strategy(r.index_code)]
+        # 长年限年化复用跟踪指数的批量计算（2~20 年），按 index_code 去重
+        etf_idx_codes = sorted({r.index_code for r in etf_orm if r.index_code})
+        etf_ann_map = _index_ann_map(db, etf_idx_codes, idx_infos)
+        for r in etf_orm:
             etf_rows.append(_etf_item(r, etf_infos.get(r.etf_code),
                                       idx_name.get(r.index_code),
-                                      idx_type.get(r.index_code)))
+                                      idx_type.get(r.index_code),
+                                      etf_ann_map.get(r.index_code)))
 
     index_rows = index_rows[:limit]
     etf_rows = etf_rows[:limit]

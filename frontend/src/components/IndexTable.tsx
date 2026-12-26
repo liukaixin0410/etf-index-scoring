@@ -108,7 +108,7 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
         </Tag>
       ),
     },
-    ...([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n): ColumnsType<IndexListItem>[number] => ({
+    ...([...Array(20)].map((_, i) => i + 1).map((n): ColumnsType<IndexListItem>[number] => ({
       title: `近${n}年年化`,
       dataIndex: `ret_${n}y` as 'ret_1y',
       key: `ret_${n}y`,
@@ -155,7 +155,7 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
       dataSource={data}
       loading={loading}
       size="middle"
-      scroll={{ x: 2020 }}
+      scroll={{ x: 2868 }}
       sticky={{ offsetHeader: 64 }}
       pagination={{
         defaultPageSize: 20,

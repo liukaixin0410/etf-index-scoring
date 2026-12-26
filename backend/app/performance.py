@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""多周期历史回测：近 1~10 年年化收益率 + 区间价格分位（指数 / ETF 通用）。
+"""多周期历史回测：近 1~20 年年化收益率 + 区间价格分位（指数 / ETF 通用）。
 
 年化：(最新收盘 / N 年前最近交易日收盘) ^ (1/N) - 1；
 价格分位：最新收盘在该区间全部交易日收盘价中的百分位（含等于，绿低红高口径）。
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import models as M
 
-HORIZONS = list(range(1, 11))
+HORIZONS = list(range(1, 21))
 ANCHOR_TOLERANCE_DAYS = 45
 SAMPLES_PER_YEAR = 150
 
@@ -28,7 +28,7 @@ def _shift_years(d: date, years: int) -> date:
 
 
 def multi_horizon_stats(rows: Sequence[Tuple[date, float]]) -> List[dict]:
-    """rows: 按日期升序的 (trade_date, close)。返回 1~10 年逐年统计。"""
+    """rows: 按日期升序的 (trade_date, close)。返回 1~20 年逐年统计。"""
     out = [{
         "years": n, "annual_return": None, "price_pctile": None,
         "samples": 0, "proxy": False,
@@ -97,7 +97,7 @@ def proxy_rows(proxy_symbol: str) -> Optional[List[Tuple[date, float]]]:
 
 
 def proxy_annualized(proxy_symbol: str) -> Optional[dict]:
-    """代理 ETF 近 1~10 年年化 {years: annual_return}。
+    """代理 ETF 近 1~20 年年化 {years: annual_return}。
 
     取该美股上市 ETF 的前复权日线（历史 10–25 年），用同一 multi_horizon_stats
     口径计算全部年限；取不到返回 None。
@@ -151,7 +151,7 @@ def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
 def yearly_risk_stats(
     rows: Sequence[Tuple[date, float]],
     proxy_symbol: Optional[str] = None,
-    n_years: int = 10,
+    n_years: int = 20,
 ) -> List[dict]:
     """近 n_years 个自然年（含当年 YTD）逐年回撤/区间涨幅。
 
@@ -190,7 +190,7 @@ def index_performance(db: Session, code: str) -> Optional[dict]:
         return None
     horizons = multi_horizon_stats(rows)
 
-    # 库内指数日线不足的年限：海外指数用代理美股 ETF 的年化补齐（全部 1~10 年）
+    # 库内指数日线不足的年限：海外指数用代理美股 ETF 的年化补齐（全部 1~20 年）
     proxy = _index_proxy_map().get(code)
     info = db.get(M.IndexInfo, code)
     if proxy and info is not None:
@@ -219,9 +219,9 @@ def etf_performance_horizons(
     db: Session, code: str,
     etf_rows: Optional[Sequence[Tuple[date, float]]] = None,
 ) -> Optional[List[dict]]:
-    """ETF 逐年统计（1~10 年）：
+    """ETF 逐年统计（1~20 年）：
 
-    近 1 年用 ETF 自身收盘价；更长年限（2~10 年）优先用其跟踪指数的日线，
+    近 1 年用 ETF 自身收盘价；更长年限（2~20 年）优先用其跟踪指数的日线，
     规避 ETF 历史日线因份额折算/源口径切换造成的价格断层；
     跟踪指数缺该年限数据时回退 ETF 自身价格。每个 horizon 额外带 source
     （"index" / "etf"）标识年化与价格分位的取值来源。

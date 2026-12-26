@@ -168,7 +168,7 @@ export default function IndexDetailPage() {
           <Card className="card fade-in-d2" style={{ marginBottom: 16 }}
             title={`前十大权重股（${d.components.length} 只）`}
             extra={<Space>
-              <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 400 }}>点击行首箭头看近 1–10 年回测</span>
+              <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 400 }}>点击行首箭头看近 1–20 年回测</span>
               {d.components.length > 5 && (
               <Button type="link" size="small" onClick={() => setShowAll(!showAll)}>
                 {showAll ? '收起' : `展开全部 ${d.components.length} 只`}
@@ -250,7 +250,7 @@ function StockPerfTable({ horizons }: { horizons: StockHorizon[] }) {
   return (
     <div>
       <div style={{ fontSize: 12, color: '#64748b', marginBottom: 6 }}>
-        近 1–10 年逐年回测（复权收盘价，分红再投资口径，与指数/ETF 详情一致）
+        近 1–20 年逐年回测（复权收盘价，分红再投资口径，与指数/ETF 详情一致）
         <Tooltip title="年化收益率＝(当前收盘/n 年前交易日收盘)^(1/n)-1，起点缺口超 45 个自然日的年限置空；价格分位＝当前收盘在该持有期全部交易日收盘价中的百分位（绿≤30% 低位、红≥70% 高位）。成立不足年限显示—。">
           <span style={{ cursor: 'help', marginLeft: 6, borderBottom: '1px dashed #cbd5e1' }}>口径说明</span>
         </Tooltip>

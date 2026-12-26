@@ -100,18 +100,22 @@ export function EtfTable({ data, loading }: { data: EtfListItem[]; loading: bool
       sorter: (a, b) => (a.turnover ?? -1) - (b.turnover ?? -1),
       render: (v: number) => <span style={{ color: '#475569' }}>{fmtTurnover(v)}</span>,
     },
-    ...(['1y', '3y', '5y', '10y'] as const).map((yr) => ({
-      title: `近${yr === '1y' ? '1' : yr === '3y' ? '3' : yr === '5y' ? '5' : '10'}年年化`,
-      dataIndex: `ret_${yr}` as const,
-      key: `ret_${yr}`,
-      width: 92,
-      align: 'center' as const,
-      className: 'hide-mobile',
-      sorter: (a: EtfListItem, b: EtfListItem) =>
-        ((a[`ret_${yr}`] ?? -99) as number) - ((b[`ret_${yr}`] ?? -99) as number),
-      render: (v: number | null) => (
-        <span style={{ fontWeight: 600, color: retColor(v) }}>{fmtAnnualized(v)}</span>
-      ),
+    ...([...Array(20)].map((_, i) => i + 1).map((n) => {
+      const yr = `${n}y` as const
+      return {
+        title: `近${n}年年化`,
+        dataIndex: `ret_${yr}` as const,
+        key: `ret_${yr}`,
+        width: 92,
+        align: 'center' as const,
+        className: 'hide-mobile',
+        sorter: (a: EtfListItem, b: EtfListItem) =>
+          (((a as unknown as Record<string, number | null>)[`ret_${yr}`]) ?? -99) -
+          (((b as unknown as Record<string, number | null>)[`ret_${yr}`]) ?? -99),
+        render: (v: number | null) => (
+          <span style={{ fontWeight: 600, color: retColor(v) }}>{fmtAnnualized(v)}</span>
+        ),
+      }
     })),
     {
       title: '策略指令',
@@ -140,7 +144,7 @@ export function EtfTable({ data, loading }: { data: EtfListItem[]; loading: bool
       dataSource={data}
       loading={loading}
       size="middle"
-      scroll={{ x: 1480 }}
+      scroll={{ x: 3000 }}
       sticky={{ offsetHeader: 64 }}
       pagination={{
         defaultPageSize: 20,

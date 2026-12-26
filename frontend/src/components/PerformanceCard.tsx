@@ -3,7 +3,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { Performance, PerformanceHorizon } from '../api/types'
 import { fmtAnnualized, fmtPctile, retColor, pctileColor } from '../utils/format'
 
-export function PerformanceCard({ data, title = '历史回测（近 1–10 年）' }: {
+export function PerformanceCard({ data, title = '历史回测（近 1–20 年）' }: {
   data: Performance | null
   title?: string
 }) {
