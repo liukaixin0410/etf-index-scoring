@@ -11,6 +11,10 @@ export function AppHeader() {
   const [date, setDate] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
 
+  // GitHub Pages 是纯静态托管，无法安全存放 GitHub Token 来触发工作流，
+  // 因此在 *.github.io 域名下隐藏手动触发按钮（每日 17:00 定时任务仍会自动更新）。
+  const isGithubPages = /(^|\.)github\.io$/.test(window.location.hostname)
+
   async function handleUpdate() {
     if (updating) return
     setUpdating(true)
@@ -67,19 +71,21 @@ export function AppHeader() {
           >
             <FilterOutlined /> 指数筛选
           </span>
-          <span
-            onClick={handleUpdate}
-            title="手动触发数据更新（约 10–15 分钟）"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 4,
-              fontSize: 13, cursor: updating ? 'default' : 'pointer',
-              padding: '4px 10px', borderRadius: 999,
-              color: '#059669', background: 'rgba(5,150,105,0.1)',
-              opacity: updating ? 0.7 : 1,
-            }}
-          >
-            <SyncOutlined spin={updating} /> 更新数据
-          </span>
+          {!isGithubPages && (
+            <span
+              onClick={handleUpdate}
+              title="手动触发数据更新（约 10–15 分钟）"
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 4,
+                fontSize: 13, cursor: updating ? 'default' : 'pointer',
+                padding: '4px 10px', borderRadius: 999,
+                color: '#059669', background: 'rgba(5,150,105,0.1)',
+                opacity: updating ? 0.7 : 1,
+              }}
+            >
+              <SyncOutlined spin={updating} /> 更新数据
+            </span>
+          )}
           <InfoCircleOutlined
             style={{ fontSize: 18, color: '#0ea5e9', cursor: 'pointer' }}
             onClick={() => navigate('/about')}

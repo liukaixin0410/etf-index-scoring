@@ -2,7 +2,7 @@ name: 数据更新与部署
 
 # 两种触发方式：
 # 1) 定时：每个工作日（周一~周五）UTC 09:00 = 北京时间 17:00，A 股收盘后自动更新；
-# 2) 手动：页面点“更新数据”按钮，或在 Actions 页 Run workflow。
+# 2) 手动：Actions 页 Run workflow（github.io 静态页无服务端函数，按钮已在该域名隐藏）。
 on:
   schedule:
     # GitHub cron 为 UTC 时间；整点任务高峰期可能延迟数分钟到数十分钟
@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 # 避免一次更新没跑完又触发下一次
 concurrency:
@@ -18,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -61,14 +63,17 @@ jobs:
       - name: 安装 Node
         uses: actions/setup-node@v4
         with:
-          # wrangler v4 部署要求 Node >= 22
           node-version: '22'
 
       - name: 安装 Python 依赖
         run: pip install -r backend/requirements.txt
 
+      # GitHub Pages 站点部署在子路径 /etf-index-scoring/ 下，
+      # VITE_BASE 让构建产物的静态资源与 API 请求都带该前缀。
       - name: 构建前端
         working-directory: frontend
+        env:
+          VITE_BASE: /etf-index-scoring/
         run: npm ci && npm run build
 
       # 部分海外源在 CI 上可能取数失败（采集器本身已容错），不阻断后续部署；
@@ -82,9 +87,21 @@ jobs:
         working-directory: backend
         run: python -m pipeline.export_static ../frontend/dist
 
-      - name: 部署到 Cloudflare Pages
-        working-directory: frontend
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 60724e16ccd619036f32ed917dac0d1c
-        run: npx --yes wrangler@latest pages deploy dist --project-name=etf-index-scoring --branch=main
+      - name: 配置 GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传 Pages 产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

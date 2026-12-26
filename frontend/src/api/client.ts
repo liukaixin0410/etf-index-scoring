@@ -2,8 +2,11 @@ import type {
   TopResponse, IndexDetail, EtfDetail, SearchResponse, AboutResponse,
 } from './types'
 
-// 开发环境走 vite proxy（/api → FastAPI）；生产静态部署可用 VITE_API_BASE 指向后端
-const API_BASE = import.meta.env.VITE_API_BASE || ''
+// 开发环境走 vite proxy（/api → FastAPI）；生产静态部署时：
+// - 默认跟随 Vite base（GitHub Pages 子路径下为 /etf-index-scoring）；
+// - 可用 VITE_API_BASE 显式覆盖（例如独立后端域名）。
+const API_BASE =
+  import.meta.env.VITE_API_BASE ?? import.meta.env.BASE_URL.replace(/\/$/, '')
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(`${API_BASE}${url}`)
