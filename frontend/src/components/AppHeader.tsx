@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { InfoCircleOutlined, FilterOutlined, SyncOutlined } from '@ant-design/icons'
+import { InfoCircleOutlined, SyncOutlined } from '@ant-design/icons'
 import { message } from 'antd'
 import { SearchBox } from './SearchBox'
 import { fetchAbout, triggerDataUpdate } from '../api/client'
@@ -10,6 +10,14 @@ export function AppHeader() {
   const location = useLocation()
   const [date, setDate] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
+
+  // 规则说明已并入首页底部：先回首页再平滑滚动到规则区
+  const goRules = () => {
+    navigate('/')
+    setTimeout(() => {
+      document.getElementById('rules-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 150)
+  }
 
   // GitHub Pages 是纯静态托管，无法安全存放 GitHub Token 来触发工作流，
   // 因此在 *.github.io 域名下隐藏手动触发按钮（每日 17:00 定时任务仍会自动更新）。
@@ -59,18 +67,6 @@ export function AppHeader() {
           <span className="hide-mobile" style={{ fontSize: 12, color: '#64748b' }}>
             数据更新：{date || '—'}
           </span>
-          <span
-            onClick={() => navigate('/screener')}
-            title="指数年化收益筛选"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 4,
-              fontSize: 13, cursor: 'pointer', padding: '4px 10px', borderRadius: 999,
-              color: location.pathname === '/screener' ? '#fff' : '#0ea5e9',
-              background: location.pathname === '/screener' ? '#0ea5e9' : 'rgba(14,165,233,0.1)',
-            }}
-          >
-            <FilterOutlined /> 指数筛选
-          </span>
           {!isGithubPages && (
             <span
               onClick={handleUpdate}
@@ -87,8 +83,9 @@ export function AppHeader() {
             </span>
           )}
           <InfoCircleOutlined
+            title="评分规则与系统说明"
             style={{ fontSize: 18, color: '#0ea5e9', cursor: 'pointer' }}
-            onClick={() => navigate('/about')}
+            onClick={goRules}
           />
         </div>
       </div>

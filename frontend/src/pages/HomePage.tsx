@@ -1,158 +1,261 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Segmented, Tabs, Alert, Card, Skeleton, Empty } from 'antd'
 import {
-  BarChartOutlined, FundOutlined, SwapOutlined,
-} from '@ant-design/icons'
-import type { TopResponse } from '../api/types'
+  Alert, Button, InputNumber, Segmented, Select, Slider, Spin, Tabs, Tag, Tooltip,
+} from 'antd'
+import { ReloadOutlined } from '@ant-design/icons'
 import { fetchTop } from '../api/client'
+import type { TopResponse } from '../api/types'
 import { IndexTable } from '../components/IndexTable'
 import { EtfTable } from '../components/EtfTable'
-import { quadrantColor } from '../theme/tokens'
+import { RulesSection } from '../components/RulesSection'
 
-type View = 'index' | 'etf' | 'compare'
+type ViewKey = 'index' | 'etf' | 'compare'
 
-const STRATEGY_TABS = [
-  { key: 'all', label: '全部' },
-  { key: 'broad', label: '宽基' },
-  { key: 'growth', label: '成长' },
-  { key: 'cycle', label: '周期' },
-  { key: 'overseas_value', label: '海外价值' },
-  { key: 'overseas_growth', label: '海外成长' },
-]
-const STRATEGY_TYPE: Record<string, string> = {
-  broad: '宽基价值型',
-  growth: '成长科技型',
-  cycle: '周期行业型',
-  overseas_value: '海外价值型',
-  overseas_growth: '海外成长型',
+// 年化字段名（ret_1y … ret_20y）
+function retOf(item: { ret_1y: number | null }, years: number): number | null {
+  return (item as unknown as Record<string, number | null>)[`ret_${years}y`] ?? null
 }
 
 export default function HomePage() {
-  const [view, setView] = useState<View>('index')
-  const [strategy, setStrategy] = useState('all')
   const [data, setData] = useState<TopResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [view, setView] = useState<ViewKey>('index')
+  const [strategy, setStrategy] = useState('all')
+  const [refreshing, setRefreshing] = useState(false)
 
-  useEffect(() => {
-    let alive = true
+  // ===== 常驻筛选条件（原独立筛选页并入首页） =====
+  const [market, setMarket] = useState<string>('all')
+  const [horizon, setHorizon] = useState<number>(3)
+  const [threshold, setThreshold] = useState<number | null>(null)
+
+  const load = () => {
     setLoading(true)
-    // compare 视图一次返回指数+ETF，前端据此派生三视图，切换无需刷新
-    fetchTop({ view: 'compare', strategy: 'all', limit: 2000 })
-      .then((d) => { if (alive) setData(d) })
-      .catch(() => { if (alive) setData(null) })
-      .finally(() => { if (alive) setLoading(false) })
-    return () => { alive = false }
-  }, [])
+    setError(null)
+    fetchTop({ view: 'compare', strategy, orderBy: 'total_score', orderDir: 'desc', limit: 2000 })
+      .then(setData)
+      .catch((e) => setError(e instanceof Error ? e.message : '加载失败'))
+      .finally(() => setLoading(false))
+  }
 
-  const itype = STRATEGY_TYPE[strategy]
-  const indexes = useMemo(
-    () => (data?.indexes || []).filter((x) => !itype || x.index_type === itype),
-    [data, itype],
+  useEffect(load, [strategy])
+
+  const onRefresh = () => {
+    setRefreshing(true)
+    load()
+    setTimeout(() => setRefreshing(false), 800)
+  }
+
+  // 市场选项由当前数据里实际出现的市场构成
+  const marketOptions = useMemo(() => {
+    if (!data) return [{ value: 'all', label: '全部市场' }]
+    const set = new Set<string>()
+    data.indexes.forEach((i) => i.market && set.add(i.market))
+    data.etfs.forEach((e) => e.market && set.add(e.market))
+    return [{ value: 'all', label: '全部市场' }, ...Array.from(set).sort().map((m) => ({ value: m, label: m }))]
+  }, [data])
+
+  function passFilter<T extends { market: string | null }>(item: T): boolean {
+    if (market !== 'all' && item.market !== market) return false
+    if (threshold != null) {
+      const r = retOf(item as unknown as { ret_1y: number | null }, horizon)
+      if (r == null || r < threshold / 100) return false
+    }
+    return true
+  }
+
+  const filteredIndexes = useMemo(
+    () => (data?.indexes ?? []).filter(passFilter),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, market, horizon, threshold],
   )
-  const etfs = useMemo(
-    () => (data?.etfs || []).filter((x) => !itype || x.index_type === itype),
-    [data, itype],
+  const filteredEtfs = useMemo(
+    () => (data?.etfs ?? []).filter(passFilter),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, market, horizon, threshold],
   )
+
+  if (loading && !data) {
+    return <div style={{ textAlign: 'center', padding: 120 }}><Spin size="large" tip="正在加载评分数据…" /></div>
+  }
+  if (error && !data) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="数据加载失败"
+        description={error}
+        action={<Button size="small" onClick={load}>重试</Button>}
+        style={{ borderRadius: 12 }}
+      />
+    )
+  }
+
+  const meta = data!.meta
+  const banner = data!.banner
+  const tabs = [
+    { key: 'all', label: '全部' },
+    ...meta.strategy_tabs.map((t) => ({ key: t.key, label: t.label })),
+  ]
+
+  const bannerColor = banner?.quadrant_color ?? '#0369a1'
+
+  const countText = () => {
+    if (view === 'index') return `命中 ${filteredIndexes.length} / ${data!.indexes.length} 只指数`
+    if (view === 'etf') return `命中 ${filteredEtfs.length} / ${data!.etfs.length} 只基金`
+    return `指数 ${filteredIndexes.length}/${data!.indexes.length} · 基金 ${filteredEtfs.length}/${data!.etfs.length}`
+  }
 
   return (
     <div className="fade-in">
-      <Banner data={data} loading={loading} />
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', marginBottom: 16 }}>
-        <Segmented
-          value={view}
-          onChange={(v) => setView(v as View)}
-          options={[
-            { label: '指数视角', value: 'index', icon: <BarChartOutlined /> },
-            { label: '基金视角', value: 'etf', icon: <FundOutlined /> },
-            { label: '综合对标', value: 'compare', icon: <SwapOutlined /> },
-          ]}
-        />
-        <Tabs
-          activeKey={strategy}
-          onChange={setStrategy}
-          items={STRATEGY_TABS.map((t) => ({ key: t.key, label: t.label }))}
-          style={{ marginBottom: 0 }}
-        />
-      </div>
-
-      {loading ? (
-        <Card><Skeleton active paragraph={{ rows: 8 }} /></Card>
-      ) : !data ? (
-        <Empty description="暂无评分数据，请先运行后端评分引擎" />
-      ) : view === 'compare' ? (
-        <CompareView data={data} indexes={indexes} etfs={etfs} />
-      ) : view === 'index' ? (
-        <Card styles={{ body: { padding: 0 } }} className="card">
-          <IndexTable data={indexes} loading={loading} />
-        </Card>
-      ) : (
-        <Card styles={{ body: { padding: 0 } }} className="card">
-          <EtfTable data={etfs} loading={loading} />
-        </Card>
-      )}
-    </div>
-  )
-}
-
-function Banner({ data, loading }: { data: TopResponse | null; loading: boolean }) {
-  if (loading || !data?.banner) {
-    return (
-      <div className="banner" style={{ background: 'linear-gradient(135deg,#475569,#334155)' }}>
-        <Skeleton active paragraph={{ rows: 1 }} title={{ width: 180 }} />
-      </div>
-    )
-  }
-  const b = data.banner
-  const color = quadrantColor(b.strategy_quadrant, b.quadrant_color)
-  return (
-    <div className="banner fade-in" style={{ background: `linear-gradient(135deg, ${color}, #0ea5e9)` }}>
-      <div className="banner-label">今日最强信号 · {data.meta.score_date}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
-        <div>
-          <div className="banner-name">{b.index_name}</div>
-          <div className="banner-score">{b.total_score?.toFixed(1)}</div>
-        </div>
-        <div style={{ zIndex: 1 }}>
-          <div className="banner-quad">{b.strategy_quadrant}</div>
-          <div style={{ marginTop: 8, fontSize: 13, opacity: 0.92 }}>
-            建议仓位 {b.position_advice} · {b.grade_label}
+      {/* ===== 今日最强信号 ===== */}
+      {banner && (
+        <div className="banner" style={{ background: `linear-gradient(135deg, ${bannerColor}, #0f172a)` }}>
+          <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+            <div>
+              <div className="banner-label">今日最强信号</div>
+              <div className="banner-name">{banner.index_name}</div>
+              <div style={{ marginTop: 6, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {banner.grade_label && <span className="banner-quad" style={{ background: 'rgba(255,255,255,0.28)' }}>{banner.grade_label}</span>}
+                {banner.strategy_quadrant && <span className="banner-quad">{banner.strategy_quadrant}</span>}
+                {banner.position_advice && <span className="banner-quad">建议仓位：{banner.position_advice}</span>}
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div className="banner-score">{banner.total_score?.toFixed(1) ?? '—'}</div>
+              <div style={{ fontSize: 12, opacity: 0.85, marginTop: 4 }}>综合评分（满分 100）</div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
-  )
-}
-
-function CompareView({ data, indexes, etfs }: { data: TopResponse; indexes: any[]; etfs: any[] }) {
-  return (
-    <div>
-      {data.mismatches.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16, borderRadius: 12 }}
-          message={`发现 ${data.mismatches.length} 个「指数好但基金差」错配`}
-          description={
-            <div>
-              {data.mismatches.map((m) => (
-                <div key={m.index_code} style={{ fontSize: 13, marginTop: 4 }}>
-                  <b>{m.index_name}</b>（指数 {m.index_total?.toFixed(0)} 分）→ 最佳基金
-                  <b> {m.best_etf_name}</b> {m.badge.emoji} {m.premium_status}
-                </div>
-              ))}
-            </div>
-          }
-        />
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16 }}>
-        <Card title="指数视角（按综合分）" size="small" styles={{ body: { padding: 0 } }} className="card">
-          <IndexTable data={indexes} loading={false} />
-        </Card>
-        <Card title="基金视角（按 ETF 综合分）" size="small" styles={{ body: { padding: 0 } }} className="card">
-          <EtfTable data={etfs} loading={false} />
-        </Card>
+
+      {/* ===== 视图切换 + 策略筛选 ===== */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
+        <Segmented
+          value={view}
+          onChange={(v) => setView(v as ViewKey)}
+          options={[
+            { label: `指数视角（${meta.index_count}）`, value: 'index' },
+            { label: `基金视角（${meta.etf_count}）`, value: 'etf' },
+            { label: '综合对标', value: 'compare' },
+          ]}
+        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 12, color: '#94a3b8' }}>
+            指数评分日 {meta.score_date ?? '—'} · 基金评分日 {meta.etf_score_date ?? '—'}
+          </span>
+          <Tooltip title="重新拉取最新评分（通常每日傍晚自动更新；手动更新需在 GitHub Actions 页面触发）">
+            <Button icon={<ReloadOutlined spin={refreshing} />} onClick={onRefresh} size="small">刷新</Button>
+          </Tooltip>
+        </div>
       </div>
+
+      <Tabs
+        activeKey={strategy}
+        onChange={setStrategy}
+        items={tabs}
+        size="small"
+        style={{ marginBottom: 4 }}
+      />
+
+      {/* ===== 常驻筛选条（市场 + 近 N 年年化门槛） ===== */}
+      <div className="filter-bar card">
+        <div className="filter-group">
+          市场
+          <Select
+            size="small"
+            style={{ width: 128 }}
+            value={market}
+            onChange={setMarket}
+            options={marketOptions}
+          />
+        </div>
+        <div className="filter-group">
+          年化年限
+          <Select
+            size="small"
+            style={{ width: 104 }}
+            value={horizon}
+            onChange={setHorizon}
+            options={Array.from({ length: 20 }, (_, i) => i + 1).map((y) => ({ value: y, label: `近 ${y} 年` }))}
+          />
+        </div>
+        <div className="filter-group">
+          年化 ≥
+          <InputNumber
+            size="small"
+            style={{ width: 96 }}
+            value={threshold}
+            onChange={(v) => setThreshold(v)}
+            min={-30}
+            max={60}
+            step={0.5}
+            placeholder="不限"
+          />
+          <span>%</span>
+        </div>
+        <Slider
+          className="filter-slider"
+          min={-20}
+          max={40}
+          step={0.5}
+          value={threshold ?? -20}
+          onChange={(v) => setThreshold(v as number)}
+          tooltip={{ formatter: (v) => `${v}%` }}
+        />
+        <Button
+          size="small"
+          type={threshold != null ? 'primary' : 'text'}
+          ghost={threshold != null}
+          onClick={() => setThreshold(null)}
+        >
+          {threshold != null ? '清除门槛' : '门槛不限'}
+        </Button>
+        <span className="filter-count">{countText()}</span>
+      </div>
+
+      {/* ===== 表格区 ===== */}
+      {view === 'index' && (
+        <IndexTable data={filteredIndexes} loading={loading} />
+      )}
+
+      {view === 'etf' && (
+        <EtfTable data={filteredEtfs} loading={loading} />
+      )}
+
+      {view === 'compare' && (
+        <div className="fade-in">
+          {data!.mismatches.length > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ borderRadius: 12, marginBottom: 14 }}
+              message={`发现 ${data!.mismatches.length} 个「指数评分高、但对应基金质量差」的错配机会`}
+              description={
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }}>
+                  {data!.mismatches.slice(0, 12).map((m) => (
+                    <div key={m.index_code} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
+                      <b>{m.index_name}</b>
+                      <span style={{ color: '#dc2626' }}>指数 {m.index_total?.toFixed(1)}</span>
+                      <span style={{ color: '#94a3b8' }}>→</span>
+                      <b>{m.best_etf_name}（{m.best_etf_code}）</b>
+                      <span style={{ color: '#0369a1' }}>基金 {m.best_etf_total?.toFixed(1)}</span>
+                      {m.badge && <Tag color={m.badge.tone === 'success' ? 'success' : m.badge.tone === 'warning' ? 'warning' : 'error'}>{m.badge.emoji} {m.badge.text}</Tag>}
+                    </div>
+                  ))}
+                </div>
+              }
+            />
+          )}
+          <div style={{ fontSize: 14, fontWeight: 700, margin: '4px 0 10px' }}>指数评分榜</div>
+          <IndexTable data={filteredIndexes} loading={loading} />
+          <div style={{ fontSize: 14, fontWeight: 700, margin: '18px 0 10px' }}>对应基金榜</div>
+          <EtfTable data={filteredEtfs} loading={loading} />
+        </div>
+      )}
+
+      {/* ===== 规则与系统说明（原关于页，常驻平铺） ===== */}
+      <RulesSection />
     </div>
   )
 }
