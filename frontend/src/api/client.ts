@@ -8,8 +8,21 @@ import type {
 const API_BASE =
   import.meta.env.VITE_API_BASE ?? import.meta.env.BASE_URL.replace(/\/$/, '')
 
+// 纯静态托管（GitHub Pages）没有动态后端，数据是 export_static 产出的 .json 文件；
+// 构建期注入 VITE_STATIC_JSON=1 后，请求路径补 .json 后缀。
+// 开发环境（vite proxy → FastAPI）不注入，仍请求无扩展名的动态路由。
+const STATIC_JSON = import.meta.env.VITE_STATIC_JSON === '1'
+
+function withJsonSuffix(url: string): string {
+  if (!STATIC_JSON) return url
+  const qIdx = url.indexOf('?')
+  const path = qIdx >= 0 ? url.slice(0, qIdx) : url
+  const query = qIdx >= 0 ? url.slice(qIdx) : ''
+  return `${path}.json${query}`
+}
+
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${url}`)
+  const res = await fetch(`${API_BASE}${withJsonSuffix(url)}`)
   if (!res.ok) {
     const text = await res.text().catch(() => '')
     throw new Error(`请求失败 ${res.status}: ${text || res.statusText}`)
@@ -76,6 +89,8 @@ function staticSearch(q: string): Promise<SearchResponse> {
 }
 
 export function fetchSearch(q: string): Promise<SearchResponse> {
+  // 静态托管没有 /api/search，直接用全量 top.json 在本地过滤
+  if (STATIC_JSON) return staticSearch(q)
   return getJson<SearchResponse>(`/api/search?q=${encodeURIComponent(q)}`)
     .catch(() => staticSearch(q))
 }

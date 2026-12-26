@@ -7,7 +7,12 @@ on:
   schedule:
     # GitHub cron 为 UTC 时间；整点任务高峰期可能延迟数分钟到数十分钟
     - cron: '0 9 * * 1-5'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      skip_collect:
+        description: '跳过采集/评分，直接用最近缓存的数据库重新构建部署（前端修复快速上线）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,11 +79,14 @@ jobs:
         working-directory: frontend
         env:
           VITE_BASE: /etf-index-scoring/
+          VITE_STATIC_JSON: '1'
         run: npm ci && npm run build
 
       # 部分海外源在 CI 上可能取数失败（采集器本身已容错），不阻断后续部署；
       # 即使全部失败，也只是用缓存里上一版数据库重新导出，不会污染数据。
+      # skip_collect=true（手动快速重部署）时跳过，直接用缓存数据库导出。
       - name: 采集 + 重算评分
+        if: ${{ !inputs.skip_collect }}
         working-directory: backend
         continue-on-error: true
         run: python -m scheduler --now
