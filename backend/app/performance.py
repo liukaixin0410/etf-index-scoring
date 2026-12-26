@@ -14,7 +14,7 @@
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import List, Optional, Sequence, Tuple
 
 from sqlalchemy.orm import Session
@@ -23,6 +23,15 @@ from . import models as M
 
 HORIZONS = list(range(1, 21))
 SAMPLES_PER_YEAR = 150
+# ETF 自身日线落后跟踪指数超过该天数（如快照源故障未追加）时，近 1 年回退指数
+ETF_STALE_GAP_DAYS = 10
+
+
+def _is_stale(etf_last: Optional[date], index_last: Optional[date]) -> bool:
+    """ETF 自身最新日线明显落后于跟踪指数时视为停更。"""
+    if etf_last is None or index_last is None:
+        return False
+    return (index_last - etf_last) > timedelta(days=ETF_STALE_GAP_DAYS)
 
 
 def _first_bar_on_or_after(dates: Sequence[date], target: date) -> int:
@@ -290,10 +299,16 @@ def etf_performance_horizons(
                     .order_by(M.IndexDailyBar.trade_date).all()) or None
     idx_horizons = multi_horizon_stats(idx_rows) if idx_rows else None
 
+    # ETF 自身日线停更（明显落后跟踪指数）时，近 1 年也改用指数，避免展示陈旧收益
+    stale_1y = _is_stale(etf_rows[-1][0], idx_rows[-1][0] if idx_rows else None)
+
     for h in horizons:
         h["source"] = "etf"
         n = h["years"]
-        if n <= 1 or idx_horizons is None:
+        if idx_horizons is None:
+            continue
+        # 近 1 年：ETF 自身日线新鲜时用自身；停更时回退指数。2~20 年始终优先指数。
+        if n == 1 and not stale_1y:
             continue
         ih = idx_horizons[n - 1]
         if ih["annual_return"] is not None:

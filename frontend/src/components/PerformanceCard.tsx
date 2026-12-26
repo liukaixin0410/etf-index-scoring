@@ -60,7 +60,7 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
         与下方逐年表口径不同：逐年表「今年以来」以上一年末收盘为起点，本表近 1 年以今年首个交易日收盘为起点，
         两者可能相差第一个交易日的涨跌，不能直接划等号；年化也不是各年涨跌直接相加。
         {data.proxy_note && <span>带 * 年限为{data.proxy_note}。</span>}
-        {usesIndex && <span> 基金 2 年以上周期采用其跟踪指数日线计算，区间日期以指数交易日为准。</span>}
+        {usesIndex && <span> 基金自身日线停更时，近 1 年也会与 2 年以上周期一样采用其跟踪指数日线计算，区间日期以指数交易日为准。</span>}
       </div>
     </Card>
   )

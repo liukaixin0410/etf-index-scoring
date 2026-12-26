@@ -177,9 +177,11 @@ def _etf_item(row: M.EtfScoreDaily, info: Optional[M.EtfInfo],
     badge = _premium_badge(row.premium_status)
     ann = ann or {}
     own_ann = own_ann or {}
-    # 近 1 年用 ETF 自身（N 年前 1 月首个交易日至最新，实时计算）；2~20 年优先取跟踪指数年化
-    # （规避 ETF 历史价格断层）；未传实时值（如关联/搜索场景）时回退采集落库字段。
+    # 近 1 年优先 ETF 自身（N 年前 1 月首个交易日至最新）；自身日线停更时回退跟踪指数；
+    # 2~20 年始终优先跟踪指数（规避 ETF 历史价格断层）；未传实时值时回退采集落库字段。
     own_1y = own_ann.get(1)
+    if own_1y is None:
+        own_1y = ann.get(1)
     ret_fields = {"ret_1y": own_1y if own_1y is not None
                   else (_f(info.ret_1y) if info else None)}
     for n in range(2, 21):
@@ -294,10 +296,30 @@ def _etf_own_ann_map(db: Session, etf_codes: list) -> dict:
              .order_by(M.EtfDailyBar.trade_date))
         for c, d, cl in q:
             grouped[c].append((d, cl))
+
+        # ETF 自身日线停更（快照源故障等）时，近 1 年置空，由调用方回退跟踪指数
+        etf_to_idx = dict(
+            db.query(M.EtfInfo.etf_code, M.EtfInfo.index_code)
+            .filter(M.EtfInfo.etf_code.in_(etf_codes)).all())
+        etf_last = dict(
+            db.query(M.EtfDailyBar.etf_code, func.max(M.EtfDailyBar.trade_date))
+            .filter(M.EtfDailyBar.etf_code.in_(etf_codes))
+            .group_by(M.EtfDailyBar.etf_code).all())
+        idx_codes = sorted({ic for ic in etf_to_idx.values() if ic})
+        idx_last = dict(
+            db.query(M.IndexDailyBar.index_code, func.max(M.IndexDailyBar.trade_date))
+            .filter(M.IndexDailyBar.index_code.in_(idx_codes))
+            .group_by(M.IndexDailyBar.index_code).all()) if idx_codes else {}
+    else:
+        etf_to_idx, etf_last, idx_last = {}, {}, {}
+
     out = {}
     for c in etf_codes:
         hs = PF.multi_horizon_stats(grouped.get(c, []))
-        out[c] = {h["years"]: h["annual_return"] for h in hs}
+        vals = {h["years"]: h["annual_return"] for h in hs}
+        if PF._is_stale(etf_last.get(c), idx_last.get(etf_to_idx.get(c))):
+            vals[1] = None
+        out[c] = vals
     return out
 
 

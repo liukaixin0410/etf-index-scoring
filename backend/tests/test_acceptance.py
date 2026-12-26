@@ -383,3 +383,14 @@ def test_multi_horizon_january_start():
     assert hsl[1]["end_date"] == "2026-12-25"
     assert hsl[1]["annual_return"] == pytest.approx(0.0, abs=1e-4)
     assert hsl[2]["annual_return"] is None
+
+
+def test_etf_stale_detection():
+    from datetime import date
+    from app.performance import _is_stale
+
+    # 相差 20 天视为停更；相差 3 天（节假日/周末）不算；缺日期不臆断
+    assert _is_stale(date(2026, 9, 4), date(2026, 9, 24)) is True
+    assert _is_stale(date(2026, 9, 22), date(2026, 9, 24)) is False
+    assert _is_stale(None, date(2026, 9, 24)) is False
+    assert _is_stale(date(2026, 9, 4), None) is False
