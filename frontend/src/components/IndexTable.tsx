@@ -5,7 +5,7 @@ import type { IndexListItem } from '../api/types'
 import { ScoreText } from './ScoreText'
 import { QuadrantTag } from './QuadrantTag'
 import { SoftTag } from './Kpi'
-import { DimMiniBars } from './DimMiniBars'
+import { DimMiniText } from './DimMiniText'
 import { SIGNAL_COLOR, quadrantColor } from '../theme/tokens'
 import { fmtCert, confidenceMark, fmtAnnualized, retColor } from '../utils/format'
 
@@ -94,9 +94,9 @@ export function IndexTable({ data, loading }: { data: IndexListItem[]; loading: 
     {
       title: '四维简版',
       key: 'dims',
-      width: 150,
+      width: 140,
       className: 'hide-mobile',
-      render: (_v, r) => <DimMiniBars dims={r.dims} />,
+      render: (_v, r) => <DimMiniText dims={r.dims} />,
     },
     {
       title: '估值-动量',
