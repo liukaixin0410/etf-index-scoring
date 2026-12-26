@@ -53,13 +53,13 @@ export default function EtfDetailPage() {
   const spreadTone = spread.status === '正常' ? '#16a34a'
     : spread.status === '偏宽' ? '#ca8a04' : '#dc2626'
 
-  // 近 1/5 年年化统一取历史回测的完整自然年口径（终点为上一完整年度）
+  // 近 1/5 年年化统一取历史回测口径：N 年前 1 月首个交易日 → 最新（含今年）
   const horizonAnnual = (n: number) =>
     d.performance?.horizons?.find((h) => h.years === n)?.annual_return ?? null
   const ret5y = horizonAnnual(5)
   const ret1y = horizonAnnual(1)
   const yearTip = (n: number) => (
-    <Tooltip title={`最近 ${n} 个完整自然年（不含今年）首尾收盘的复利年化；近1年为上一完整年度全年涨跌，不是今年以来。`}>
+    <Tooltip title={`近 ${n} 年：${n} 年前那一年 1 月首个交易日收盘 → 最新交易日（含今年），按 ${n} 年复利开方；近 1 年即今年首个交易日至今的涨跌。`}>
       <InfoCircleOutlined style={{ fontSize: 11, color: '#94a3b8', marginLeft: 3 }} />
     </Tooltip>
   )

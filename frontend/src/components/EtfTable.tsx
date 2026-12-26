@@ -104,7 +104,7 @@ export function EtfTable({ data, loading }: { data: EtfListItem[]; loading: bool
       const yr = `${n}y` as const
       return {
         title: (
-          <Tooltip title={`最近 ${n} 个完整自然年（不含当前未结束年度）：从 ${n} 年前那一年末收盘到上一完整年度末收盘的复利年化；今年数据不计入。基金2年以上取跟踪指数口径。`}>
+          <Tooltip title={`近 ${n} 年：从 ${n} 年前那一年 1 月第一个交易日收盘到最新交易日（含今年），按 ${n} 年复利开方年化；成立晚于起点年时自实际首个交易日起算。基金2年以上取跟踪指数口径。`}>
             <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>近{n}年年化</span>
           </Tooltip>
         ),

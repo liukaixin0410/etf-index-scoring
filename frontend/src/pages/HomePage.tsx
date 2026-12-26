@@ -210,7 +210,7 @@ export default function HomePage() {
           />
         </div>
         <div className="filter-group">
-          <Tooltip title="最近 N 个完整自然年（不含今年）首尾收盘的复利年化，终点为上一完整年度末。">
+          <Tooltip title="近 N 年：N 年前那一年 1 月首个交易日收盘 → 最新交易日（含今年），按 N 年复利年化。">
             <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年化年限</span>
           </Tooltip>
           <Select

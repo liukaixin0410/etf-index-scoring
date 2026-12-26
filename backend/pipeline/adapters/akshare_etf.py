@@ -253,10 +253,10 @@ def fetch_etf_daily(code: str) -> Optional[pd.DataFrame]:
 
 
 def annualized_returns(df: pd.DataFrame) -> dict:
-    """按日线收盘价计算近 1/3/5/10 个完整自然年的年化收益（小数）；不足年限返回 None。
+    """按日线收盘价计算近 1/3/5/10 年年化收益（小数）；起点年无数据返回 None。
 
-    口径与 app.performance.multi_horizon_stats 完全一致：终点为最近完整自然年的
-    最后交易日（不含当前未结束年度），起点为 N 年前那一年末交易日，复利年化。
+    口径与 app.performance.multi_horizon_stats 完全一致：终点为最新交易日
+    （含当前未结束年度），起点为 N 年前那一年 1 月首个交易日收盘，按 N 年复利开方。
     df 需含 date / close 列。
     """
     result = {"ret_1y": None, "ret_3y": None, "ret_5y": None, "ret_10y": None}

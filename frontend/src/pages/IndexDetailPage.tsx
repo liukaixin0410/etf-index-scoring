@@ -187,7 +187,7 @@ export default function IndexDetailPage() {
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div className="section-title">
           前十大权重股（{d.components.length} 只）
-          <Tooltip title="个股年化取自身复权日线，按最近 N 个完整自然年（不含今年）复利计算，不足年限显示 —；可点击表头排序，名称列冻结、横向滚动查看全部年限。">
+          <Tooltip title="个股年化取自身复权日线：自 N 年前那一年 1 月首个交易日收盘算至最新交易日（含今年），按 N 年复利开方；成立晚于起点年时自实际首个交易日起算，不足年限显示 —；可点击表头排序，名称列冻结、横向滚动查看全部年限。">
             <InfoCircleOutlined style={{ color: '#94a3b8', fontSize: 13 }} />
           </Tooltip>
         </div>
@@ -305,7 +305,7 @@ const baseCols: ColumnsType<IndexComponent> = [
 
 // 近 1–20 年个股年化收益列组（全部直接可见，不再行内展开）
 const annualizedGroup: ColumnsType<IndexComponent>[number] = {
-  title: '个股年化收益（自身日线，近 1–20 个完整年度）',
+  title: '个股年化收益（自身日线，近 1–20 年，含今年）',
   children: Array.from({ length: 20 }, (_, i) => i + 1).map((y) => ({
     title: `${y}年`,
     width: 90,

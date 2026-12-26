@@ -337,20 +337,14 @@ def test_cross_rank_monotonic():
 
 
 # ---------------------------------------------------------------------------
-# 近 N 年口径：最近 N 个完整自然年（不含当前未结束年度），年末端点复利年化
+# 近 N 年口径：N 年前那一年 1 月首个交易日收盘 → 最新交易日（含今年），按 N 年复利
 # ---------------------------------------------------------------------------
-def test_multi_horizon_natural_year():
+def test_multi_horizon_january_start():
     from datetime import date, timedelta
-    from app.performance import multi_horizon_stats, _last_complete_year
+    from app.performance import multi_horizon_stats
 
-    # 场景：最新数据停在 2026-12-25（2026 未结束）→ 终点年应为 2025
-    assert _last_complete_year(date(2026, 12, 25)) == 2025
-    assert _last_complete_year(date(2027, 1, 4)) == 2026
-    assert _last_complete_year(date(2025, 12, 31)) == 2025
-
-    # 构造工作日日线；每年价格恒定为该年年末水平，2022-2025 每年 +10%，
-    # 2026 年（未结束）跌到 100，用于验证今年数据被排除。
-    level = {2022: 110.0, 2023: 121.0, 2024: 133.1, 2025: 146.41, 2026: 100.0}
+    # 构造工作日日线；2022-2025 每年 +10%（年内价格恒定），2026 年价格为 130。
+    level = {2022: 100.0, 2023: 110.0, 2024: 121.0, 2025: 133.1, 2026: 130.0}
     rows = []
     d = date(2022, 1, 1)
     end = date(2026, 12, 25)
@@ -361,23 +355,31 @@ def test_multi_horizon_natural_year():
 
     hs = {h["years"]: h for h in multi_horizon_stats(rows)}
 
-    # 近 1 年 = 2024 年末 → 2025 年末，年化 +10%，且不含 2026
+    # 近 1 年 = 2026 年首个交易日（1/1）→ 最新 2026-12-25，价格 130 持平 → 0%
     h1 = hs[1]
-    assert h1["start_date"] == "2024-12-31"
-    assert h1["end_date"] == "2025-12-31"
-    assert h1["annual_return"] == pytest.approx(0.10, abs=1e-4)
+    assert h1["start_date"] == "2026-01-01"
+    assert h1["end_date"] == "2026-12-25"
+    assert h1["annual_return"] == pytest.approx(0.0, abs=1e-4)
     assert h1["price_pctile"] == 100.0
-    # 近 3 年 = 2022 年末（12-31 为周六，最后交易日 12-30）→ 2025 年末，年化 +10%
-    h3 = hs[3]
-    assert h3["start_date"] == "2022-12-30"
-    assert h3["end_date"] == "2025-12-31"
-    assert h3["annual_return"] == pytest.approx(0.10, abs=1e-4)
-    # 近 5 年起点 2020 年末无数据 → 置空
-    assert hs[5]["annual_return"] is None
-    assert hs[5]["start_date"] is None
+    # 近 2 年 = 2025-01-01 收盘 133.1 → 130，按 2 年开方
+    h2 = hs[2]
+    assert h2["start_date"] == "2025-01-01"
+    assert h2["end_date"] == "2026-12-25"
+    assert h2["annual_return"] == pytest.approx((130 / 133.1) ** 0.5 - 1, abs=1e-4)
+    # 近 5 年起点年 2022：1/1 为周六，首个交易日 1/3，收盘 100，按 5 年开方
+    h5 = hs[5]
+    assert h5["start_date"] == "2022-01-03"
+    assert h5["end_date"] == "2026-12-25"
+    assert h5["annual_return"] == pytest.approx((130 / 100) ** (1 / 5) - 1, abs=1e-4)
+    # 近 6 年起点年 2021 完全无数据 → 置空
+    assert hs[6]["annual_return"] is None
+    assert hs[6]["start_date"] is None
 
-    # 年末最后一天当天采集：当年视为完整年度
-    rows2 = [(d, c) for d, c in rows if d <= date(2025, 12, 31)]
-    hs2 = {h["years"]: h for h in multi_horizon_stats(rows2)}
-    assert hs2[1]["end_date"] == "2025-12-31"
-    assert hs2[1]["annual_return"] == pytest.approx(0.10, abs=1e-4)
+    # 成立较晚的指数（如 2026-05 才上市）：近 1 年取实际首个交易日，真实日期返回；
+    # 近 2 年起点年 2025 无数据 → 置空，不造数。
+    late = [(d, c) for d, c in rows if d >= date(2026, 5, 13)]
+    hsl = {h["years"]: h for h in multi_horizon_stats(late)}
+    assert hsl[1]["start_date"] == "2026-05-13"
+    assert hsl[1]["end_date"] == "2026-12-25"
+    assert hsl[1]["annual_return"] == pytest.approx(0.0, abs=1e-4)
+    assert hsl[2]["annual_return"] is None

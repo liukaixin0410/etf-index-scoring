@@ -177,7 +177,7 @@ def _etf_item(row: M.EtfScoreDaily, info: Optional[M.EtfInfo],
     badge = _premium_badge(row.premium_status)
     ann = ann or {}
     own_ann = own_ann or {}
-    # 近 1 年用 ETF 自身（完整自然年口径，实时计算）；2~20 年优先取跟踪指数年化
+    # 近 1 年用 ETF 自身（N 年前 1 月首个交易日至最新，实时计算）；2~20 年优先取跟踪指数年化
     # （规避 ETF 历史价格断层）；未传实时值（如关联/搜索场景）时回退采集落库字段。
     own_1y = own_ann.get(1)
     ret_fields = {"ret_1y": own_1y if own_1y is not None
@@ -250,6 +250,7 @@ def _index_ann_map(db: Session, codes: list, idx_infos: dict) -> dict:
 
     一次 IN 查询日线并分组，避免逐指数查询；库内缺某年限时，1/3/5/10 用
     index_info（采集时已由 ann_proxy 补齐海外指数）回填，其余年限保持 None。
+    口径：N 年前 1 月首个交易日收盘 → 最新交易日（含今年），按 N 年复利开方。
     """
     grouped: dict = {c: [] for c in codes}
     if codes:
@@ -280,10 +281,10 @@ def _index_ann_map(db: Session, codes: list, idx_infos: dict) -> dict:
 
 
 def _etf_own_ann_map(db: Session, etf_codes: list) -> dict:
-    """批量计算每只 ETF 自身近 1~20 个完整自然年年化（小数）。
+    """批量计算每只 ETF 自身近 1~20 年年化（小数）。
 
     近 1 年排行榜口径用 ETF 自身价格；2~20 年由调用方改用跟踪指数。
-    与 _index_ann_map 共用同一自然年口径，一次 IN 查询分组。
+    与 _index_ann_map 共用同一「N 年前 1 月首个交易日至最新」口径，一次 IN 查询分组。
     """
     grouped: dict = {c: [] for c in etf_codes}
     if etf_codes:
@@ -352,7 +353,7 @@ def get_top(
         q = q.order_by(direction(ETF_ORDER_COLS.get(order_by, ETF_ORDER_COLS["total"])))
         etf_orm = [r for r in q.all() if _pass_strategy(r.index_code)]
         # 长年限年化复用跟踪指数的批量计算（2~20 年），按 index_code 去重；
-        # 近 1 年用 ETF 自身日线按完整自然年实时批量计算。
+        # 近 1 年用 ETF 自身日线按「今年首个交易日至最新」实时批量计算。
         etf_idx_codes = sorted({r.index_code for r in etf_orm if r.index_code})
         etf_ann_map = _index_ann_map(db, etf_idx_codes, idx_infos)
         etf_own_map = _etf_own_ann_map(db, [r.etf_code for r in etf_orm])
