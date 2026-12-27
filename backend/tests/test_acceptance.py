@@ -385,6 +385,62 @@ def test_multi_horizon_january_start():
     assert hsl[2]["annual_return"] is None
 
 
+def test_disconnected_placeholder_prefix_dropped():
+    """晚发布指数在 2010 年有几个孤立基点占位行，与 2014 年起的真实行情
+    间隔超过一年：占位行不得作为近 17 年起点，也不得进入逐年表。"""
+    from datetime import date, timedelta
+    from app.performance import (
+        multi_horizon_stats, _yearly_breakdown, price_history,
+        drop_disconnected_prefix,
+    )
+
+    # 2010 年两个恒为 1000 的占位行；2013-12-31 基日点；2014 年起连续日线
+    rows = [(date(2010, 9, 9), 1000.0), (date(2010, 9, 29), 1000.0),
+            (date(2013, 12, 31), 1000.0)]
+    d = date(2014, 1, 1)
+    end = date(2026, 12, 25)
+    while d <= end:
+        if d.weekday() < 5:
+            rows.append((d, 1000.0 + (d.year - 2014) * 10))
+        d += timedelta(days=1)
+
+    kept = drop_disconnected_prefix(rows)
+    assert kept[0][0] == date(2013, 12, 31)  # 基日点与真实序列连续，保留
+    assert all(x[0].year >= 2013 for x in kept)
+
+    hs = {h["years"]: h for h in multi_horizon_stats(rows)}
+    # 近 13 年起点 2014-01-01 有真实数据
+    assert hs[13]["annual_return"] is not None
+    assert hs[13]["start_date"] == "2014-01-01"
+    # 近 14 年起点年 2013 只有基日点（12-31），按当年首个可得交易日规则保留
+    assert hs[14]["start_date"] == "2013-12-31"
+    # 近 15/16/17 年需要 2012/2011/2010 年数据：占位行已剔除 → 全部置空
+    for n in (15, 16, 17):
+        assert hs[n]["annual_return"] is None, n
+        assert hs[n]["start_date"] is None, n
+
+    yearly = _yearly_breakdown(rows)
+    assert 2010 not in yearly  # 幻影占位年不进逐年表
+    assert 2013 in yearly     # 与主序列相连的基日点保留
+
+    hist = price_history(rows, years=20)
+    assert hist[0][0] >= "2013-12-31"
+
+
+def test_continuous_series_not_trimmed():
+    """正常连续序列（年内缺口仅为周末/节假日）不得被截断。"""
+    from datetime import date, timedelta
+    from app.performance import drop_disconnected_prefix
+    rows = []
+    d = date(2008, 1, 2)
+    while d <= date(2026, 12, 25):
+        if d.weekday() < 5:
+            rows.append((d, 3000.0))
+        d += timedelta(days=1)
+    kept = drop_disconnected_prefix(rows)
+    assert kept == rows
+
+
 def test_etf_stale_detection():
     from datetime import date
     from app.performance import _is_stale

@@ -11,6 +11,10 @@
   区间实际不足 N 年时也按 N 开方，例如近 1 年即区间累计涨跌）；
 - 价格分位 = 终点收盘价在同一区间全部交易日收盘价中的百分位（含等于）。
 起点年完全无数据，或样本不足（每年 ≥150 个交易日）时对应值置空。
+
+断档处理：相邻日线间隔超过 1 年（晚发布指数的基日占位行、源数据断层）时，
+只保留最后一段连续行情，断档之前的孤立占位行不参与年化、逐年统计与走势图，
+防止用非真实交易的基点价格冒充长周期历史。
 """
 from __future__ import annotations
 
@@ -25,6 +29,30 @@ HORIZONS = list(range(1, 21))
 SAMPLES_PER_YEAR = 150
 # ETF 自身日线落后跟踪指数超过该天数（如快照源故障未追加）时，近 1 年回退指数
 ETF_STALE_GAP_DAYS = 10
+# 相邻日线间隔超过该天数（约 1 年）视为序列断档。中证官网对晚发布指数会在其
+# 真实行情开始前回填几个孤立的基点占位行（如统一出现 2010-09-09、价格恒为
+# 基点 1000），与主序列之间隔着数年空洞，不能当作长周期起点或逐年统计样本。
+DISCONTINUITY_GAP_DAYS = 365
+
+
+def drop_disconnected_prefix(
+    rows: Sequence[Tuple[date, float]],
+    gap_days: int = DISCONTINUITY_GAP_DAYS,
+) -> List[Tuple[date, float]]:
+    """剔除与最后一段连续行情断开超过 gap_days 的历史前缀。
+
+    日线在正常交易日连续（节假日间隔不超过两周）；若相邻两根 bar 间隔超过
+    一年，说明中间年份无真实行情（晚发布指数的基日占位行/源数据断层）。
+    此时只保留断档之后的最后一段，避免用孤立基点冒充长周期起点。
+    """
+    clean = [(d, float(c)) for d, c in rows if c is not None and float(c) > 0]
+    if len(clean) < 2:
+        return clean
+    cut = 0
+    for i in range(1, len(clean)):
+        if (clean[i][0] - clean[i - 1][0]).days > gap_days:
+            cut = i  # 取最后一次断档之后的序列
+    return clean[cut:]
 
 
 def _is_stale(etf_last: Optional[date], index_last: Optional[date]) -> bool:
@@ -58,7 +86,8 @@ def multi_horizon_stats(rows: Sequence[Tuple[date, float]]) -> List[dict]:
         "samples": 0, "proxy": False,
         "start_date": None, "end_date": None,
     } for n in HORIZONS]
-    clean = [(d, float(c)) for d, c in rows if c is not None and float(c) > 0]
+    # 先剔除与主序列断开超过一年的孤立占位行，避免其被当作长周期起点
+    clean = drop_disconnected_prefix(rows)
     if len(clean) < 2:
         return out
 
@@ -156,10 +185,7 @@ def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
     极值并列时取最早出现的交易日。
     """
     by_year: dict = {}
-    for d, c in rows:
-        c = float(c)
-        if c is None or c <= 0:
-            continue
+    for d, c in drop_disconnected_prefix(rows):
         by_year.setdefault(d.year, []).append((d, c))
     out = {}
     prev_year_last = None
@@ -256,7 +282,7 @@ def price_history(
     用于详情页价格走势图；历史不足 years 年时返回全部可得数据。
     返回 [[ISO日期, 收盘价], ...]，日期升序。
     """
-    clean = [(d, float(c)) for d, c in rows if c is not None and float(c) > 0]
+    clean = drop_disconnected_prefix(rows)
     if not clean:
         return []
     last_date = clean[-1][0]
