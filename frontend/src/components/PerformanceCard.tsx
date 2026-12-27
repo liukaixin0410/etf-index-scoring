@@ -1,7 +1,7 @@
 import { Card, Table, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Performance, PerformanceHorizon } from '../api/types'
-import { fmtAnnualized, fmtPctile, retColor, pctileColor } from '../utils/format'
+import { fmtAnnualized, retColor } from '../utils/format'
 
 export function PerformanceCard({ data, title = '历史回测（近 1–20 年）' }: {
   data: Performance | null
@@ -31,16 +31,6 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
       render: (v: number | null) => (
         <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
       ) },
-    { title: (
-        <Tooltip title="最新收盘价在该区间（N 年前 1 月首个交易日至今，含今年）全部交易日收盘价中的百分位：绿色＝处于区间低位（≤30%），红色＝高位（≥70%）；样本不足不显示。">
-          <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>价格分位</span>
-        </Tooltip>
-      ),
-      dataIndex: 'price_pctile', align: 'right', width: 110,
-      sorter: (a, b) => (a.price_pctile ?? -1) - (b.price_pctile ?? -1),
-      render: (v: number | null) => (
-        <span className="num-nowrap" style={{ color: pctileColor(v), fontWeight: v == null ? 400 : 600 }}>{fmtPctile(v)}</span>
-      ) },
   ]
   return (
     <Card className="card fade-in-d3" style={{ marginBottom: 16 }} title={title}>
@@ -50,7 +40,7 @@ export function PerformanceCard({ data, title = '历史回测（近 1–20 年�
         pagination={false}
         dataSource={data.horizons}
         columns={columns}
-        scroll={{ x: 398 }}
+        scroll={{ x: 300 }}
       />
       <div style={{ marginTop: 8, fontSize: 11, color: '#94a3b8', lineHeight: 1.7 }}>
         口径：近 N 年自 N 年前那一年 1 月首个交易日收盘算至最新交易日（含今年），
