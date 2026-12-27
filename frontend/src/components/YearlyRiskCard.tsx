@@ -24,7 +24,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
   const hasProxy = rows.some((r) => r.proxy)
 
   const columns: ColumnsType<YearlyRisk> = [
-    { title: '年份', dataIndex: 'year', width: 96,
+    { title: '年份', dataIndex: 'year', width: 64,
       sorter: (a, b) => a.year - b.year,
       defaultSortOrder: 'descend',
       render: (v: number, r) => `${v}${r.proxy ? ' *' : ''}` },
@@ -33,7 +33,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年度涨跌幅</span>
         </Tooltip>
       ),
-      dataIndex: 'year_return', align: 'right', width: 120,
+      dataIndex: 'year_return', align: 'right', width: 108,
       sorter: (a, b) => (a.year_return ?? 0) - (b.year_return ?? 0),
       render: (v: number | null) => (
         <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
@@ -43,7 +43,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年内最大回撤</span>
         </Tooltip>
       ),
-      dataIndex: 'max_drawdown', align: 'right', width: 170,
+      dataIndex: 'max_drawdown', align: 'right', width: 150,
       sorter: (a, b) => (a.max_drawdown ?? 0) - (b.max_drawdown ?? 0),
       render: (v: number | null, r: YearlyRisk) => (
         <div>
@@ -58,7 +58,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年内最大区间涨幅</span>
         </Tooltip>
       ),
-      dataIndex: 'range_gain', align: 'right', width: 170,
+      dataIndex: 'range_gain', align: 'right', width: 158,
       sorter: (a, b) => (a.range_gain ?? 0) - (b.range_gain ?? 0),
       render: (v: number | null, r: YearlyRisk) => (
         <div>
@@ -78,7 +78,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
         pagination={false}
         dataSource={rows}
         columns={columns}
-        scroll={{ x: 620 }}
+        scroll={{ x: 480 }}
         showSorterTooltip={false}
       />
       <div style={{ marginTop: 8, fontSize: 11, color: '#94a3b8', lineHeight: 1.7 }}>
