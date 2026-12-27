@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
-  Alert, Button, InputNumber, Segmented, Select, Slider, Spin, Tabs, Tag, Tooltip,
+  Alert, Button, Input, InputNumber, Segmented, Select, Slider, Spin, Tabs, Tag, Tooltip,
 } from 'antd'
-import { ReloadOutlined } from '@ant-design/icons'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { fetchTop } from '../api/client'
 import type { TopResponse, IndexListItem } from '../api/types'
 import { IndexTable } from '../components/IndexTable'
@@ -37,6 +38,24 @@ export default function HomePage() {
   const [market, setMarket] = useState<string>('all')
   const [horizon, setHorizon] = useState<number>(3)
   const [threshold, setThreshold] = useState<number | null>(null)
+  // 首页关键词搜索：结果直接以首页表格行展示，点击行才进详情页
+  const [keyword, setKeyword] = useState('')
+  const [searchParams] = useSearchParams()
+  const tableWrapRef = useRef<HTMLDivElement>(null)
+
+  // 顶部全局搜索在首页选中时会带 q/type 回到首页：同步关键词、切换视角并滚动到表格
+  useEffect(() => {
+    const q = searchParams.get('q')
+    if (q != null) setKeyword(q)
+    const t = searchParams.get('type')
+    if (t === 'index' || t === 'etf') setView(t)
+    if (q) {
+      const timer = setTimeout(() => {
+        tableWrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 150)
+      return () => clearTimeout(timer)
+    }
+  }, [searchParams])
 
   // 静态站（GitHub Pages）没有动态后端，始终拉全量，策略/市场/门槛全部本地过滤
   const staticJson = import.meta.env.VITE_STATIC_JSON === '1'
@@ -84,15 +103,23 @@ export default function HomePage() {
     return true
   }
 
+  const kw = keyword.trim().toLowerCase()
+  const matchKeyword = (fields: Array<string | null | undefined>) =>
+    !kw || fields.some((f) => (f ?? '').toLowerCase().includes(kw))
+
   const filteredIndexes = useMemo(
-    () => (data?.indexes ?? []).filter(passFilter),
+    () => (data?.indexes ?? []).filter(
+      (x) => passFilter(x) && matchKeyword([x.index_name, x.index_code]),
+    ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, market, horizon, threshold],
+    [data, market, horizon, threshold, strategy, kw],
   )
   const filteredEtfs = useMemo(
-    () => (data?.etfs ?? []).filter(passFilter),
+    () => (data?.etfs ?? []).filter(
+      (x) => passFilter(x) && matchKeyword([x.etf_name, x.etf_code, x.index_name, x.index_code]),
+    ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, market, horizon, threshold],
+    [data, market, horizon, threshold, strategy, kw],
   )
 
   // 顶部横幅跟随当前筛选条件（静态站无后端过滤，需在本地重算最高分）
@@ -144,6 +171,21 @@ export default function HomePage() {
     if (view === 'etf') return `命中 ${filteredEtfs.length} / ${data!.etfs.length} 只基金`
     return `指数 ${filteredIndexes.length}/${data!.indexes.length} · 基金 ${filteredEtfs.length}/${data!.etfs.length}`
   }
+
+  // 关键词搜索反馈：结果即首页表格行，点击行才进二级详情
+  const searchText = keyword.trim()
+  const idxHit = filteredIndexes.length
+  const etfHit = filteredEtfs.length
+  const searchEmpty =
+    view === 'index' ? idxHit === 0
+    : view === 'etf' ? etfHit === 0
+    : idxHit + etfHit === 0
+  const searchHitText =
+    view === 'index'
+      ? `关键词「${searchText}」命中 ${idxHit} 只指数，点击下方表格行查看详情`
+      : view === 'etf'
+        ? `关键词「${searchText}」命中 ${etfHit} 只基金，点击下方表格行查看详情`
+        : `关键词「${searchText}」命中指数 ${idxHit} 只、基金 ${etfHit} 只，点击表格行查看详情`
 
   return (
     <div className="fade-in">
@@ -197,8 +239,19 @@ export default function HomePage() {
         style={{ marginBottom: 4 }}
       />
 
-      {/* ===== 常驻筛选条（市场 + 近 N 年年化门槛） ===== */}
+      {/* ===== 常驻筛选条（关键词 + 市场 + 近 N 年年化门槛） ===== */}
       <div className="filter-bar card">
+        <div className="filter-group">
+          <Input
+            size="small"
+            allowClear
+            prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+            placeholder="搜索指数 / 基金名称或代码"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            style={{ width: 230, maxWidth: '100%' }}
+          />
+        </div>
         <div className="filter-group">
           市场
           <Select
@@ -255,7 +308,19 @@ export default function HomePage() {
         <span className="filter-count">{countText()}</span>
       </div>
 
-      {/* ===== 表格区 ===== */}
+      {/* ===== 表格区（搜索结果在此以首页表格行呈现，点击行进入详情） ===== */}
+      <div ref={tableWrapRef} style={{ scrollMarginTop: 80 }}>
+      {searchText && (
+        <Alert
+          type={searchEmpty ? 'info' : 'success'}
+          showIcon
+          style={{ borderRadius: 12, marginBottom: 12 }}
+          message={searchEmpty
+            ? `没有找到与「${searchText}」匹配的${view === 'etf' ? '基金' : view === 'index' ? '指数' : '指数或基金'}，可试试名称、代码（基金还可搜跟踪指数名），或点输入框右侧 × 清除搜索`
+            : searchHitText}
+        />
+      )}
+
       {view === 'index' && (
         <IndexTable data={filteredIndexes} loading={loading} />
       )}
@@ -294,6 +359,7 @@ export default function HomePage() {
           <EtfTable data={filteredEtfs} loading={loading} />
         </div>
       )}
+      </div>
 
       {/* ===== 规则与系统说明（原关于页，常驻平铺） ===== */}
       <RulesSection />

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { AutoComplete, Input } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { SearchItem } from '../api/types'
 import { fetchSearch } from '../api/client'
 
 // 顶部搜索框：≥2 字符实时匹配，下拉展示指数 / ETF
 export function SearchBox() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const isHome = location.pathname === '/'
+  const [value, setValue] = useState('')
   const [options, setOptions] = useState<{ value: string; label: React.ReactNode; item: SearchItem }[]>([])
   const [open, setOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -15,6 +18,7 @@ export function SearchBox() {
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   const handleSearch = (kw: string) => {
+    setValue(kw)
     if (timer.current) clearTimeout(timer.current)
     if (!kw || kw.trim().length < 2) {
       setOptions([])
@@ -50,6 +54,15 @@ export function SearchBox() {
   const onSelect = (_v: string, opt: { item: SearchItem }) => {
     const it = opt.item
     setOpen(false)
+    setValue('')
+    if (isHome) {
+      // 首页：不直接进详情，把名称交给首页表格过滤展示；_ 时间戳保证重复选择同一项也能联动
+      navigate({
+        pathname: '/',
+        search: `?q=${encodeURIComponent(it.name)}&type=${it.type}&_=${Date.now()}`,
+      })
+      return
+    }
     navigate(it.type === 'index' ? `/index/${it.code}` : `/etf/${it.code}`)
   }
 
@@ -57,6 +70,7 @@ export function SearchBox() {
     <AutoComplete
       style={{ width: '100%', maxWidth: 360 }}
       options={options}
+      value={value}
       onSelect={onSelect}
       onSearch={handleSearch}
       open={open}
