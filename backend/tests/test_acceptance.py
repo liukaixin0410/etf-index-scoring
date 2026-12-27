@@ -517,3 +517,42 @@ def test_yearly_extreme_dates():
     assert stats[2026]["range_low_date"] == "2026-09-20"
     assert stats[2026]["range_high_date"] == "2026-12-25"
     assert stats[2025]["mdd_peak_date"] is None
+
+
+# ---------------------------------------------------------------------------
+# 编制方案大白话覆盖表：覆盖官网套话，且代码必须在指数池内、关键规则不丢
+# ---------------------------------------------------------------------------
+def test_methodology_overrides_cover_boilerplate():
+    from app.config import METHODOLOGY_OVERRIDES, methodology_override, INDEX_UNIVERSE
+
+    universe_codes = {item["code"] for item in INDEX_UNIVERSE}
+    # 本次重写的 14 只（规模/行业/港股通系列套话 + 截断文案）
+    expected = {
+        "sh000905", "sh000906", "sz399975", "sz399986", "csiH30199",
+        "csiH30217", "csi930697", "sh000932", "sh000933", "csi930967",
+        "csiH30455", "shCESHKM", "shCES100", "sh000813",
+    }
+    assert set(METHODOLOGY_OVERRIDES) == expected
+    assert expected <= universe_codes
+    for code, text in METHODOLOGY_OVERRIDES.items():
+        assert isinstance(text, str) and len(text.strip()) >= 60, code
+        # 不能再保留官网家族套话
+        assert "分别反映沪深市场不同市值规模" not in text, code
+        assert "为反映中证全指指数样本中不同行业公司证券的整体表现" not in text, code
+
+
+def test_csi500_plain_language_facts():
+    from app.config import methodology_override
+
+    txt = methodology_override("sh000905")
+    assert txt is not None
+    # 关键选股规则必须在（与中证 000907 官方方案一致）
+    assert "沪深300" in txt and "500只" in txt
+    assert "成交额排名靠后20%" in txt
+    assert "不是按盈利能力" in txt
+    assert "每" in txt and "6月" in txt and "12月" in txt
+
+
+def test_methodology_override_unknown_code():
+    from app.config import methodology_override
+    assert methodology_override("not-an-index") is None

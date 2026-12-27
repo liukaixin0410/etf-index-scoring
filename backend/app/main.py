@@ -20,7 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, desc, asc
 from sqlalchemy.orm import Session
 
-from .config import CFG
+from .config import CFG, methodology_override
 from .database import get_db, init_db
 from . import models as M
 from . import performance as PF
@@ -591,7 +591,8 @@ def get_index_detail(code: str, db: Session = Depends(get_db)):
             "publish_date": info.publish_date if info else None,
             "rebalance_freq": info.rebalance_freq if info else None,
             "cons_number": info.cons_number if info else None,
-            "methodology": info.methodology if info else None,
+            "methodology": (methodology_override(code)
+                            or (info.methodology if info else None)),
             "methodology_url": info.methodology_url if info else None,
         },
         "score": _index_item(row, info, None),

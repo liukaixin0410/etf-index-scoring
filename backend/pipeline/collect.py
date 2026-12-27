@@ -32,7 +32,7 @@ def _send_with_default_timeout(self, request, timeout=None, **kwargs):
 
 _requests.adapters.HTTPAdapter.send = _send_with_default_timeout
 
-from app.config import INDEX_UNIVERSE, UNIVERSE_BY_CODE
+from app.config import INDEX_UNIVERSE, UNIVERSE_BY_CODE, methodology_override
 from app.database import SessionLocal, init_db
 from app import models as M
 from app import performance as PF
@@ -458,6 +458,10 @@ def collect_methodology(session) -> None:
                     if v is not None:
                         setattr(obj, k, v)
                 n += 1
+        # 大白话覆盖表优先级最高：官网套话一律替换为手工改写版
+        override_text = methodology_override(item["code"])
+        if override_text:
+            obj.methodology = override_text
         if obj.cons_number is None and not item.get("cni_code"):
             cs = item.get("csindex_code")
             if not cs:
