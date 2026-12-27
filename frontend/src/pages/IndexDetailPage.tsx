@@ -51,6 +51,11 @@ export default function IndexDetailPage() {
   const d = data
   const s = d.score
   const m = d.methodology
+  // 编制信息全空时不渲染卡片，避免顶部出现整排「—」
+  const hasMethodology = !!(
+    m && (m.methodology || m.index_full_name || m.publisher || m.base_date || m.base_point ||
+      m.publish_date || m.rebalance_freq || m.cons_number != null)
+  )
   const b = d.bargain
   const cert = s.certainty_factor ?? 0
   const dimScoreMap: Record<string, number | null> = {
@@ -100,6 +105,34 @@ export default function IndexDetailPage() {
             </span>
           </div>
           <PriceChart data={d.performance.price_history} />
+        </div>
+      )}
+
+      {/* ===== 指数编制方案（顶部展示） ===== */}
+      {hasMethodology && (
+        <div className="card card-pad" style={{ marginBottom: 16 }}>
+          <div className="section-title">
+            <FileTextOutlined /> 指数编制方案
+            {m.methodology_url && (
+              <a href={m.methodology_url} target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 400, marginLeft: 10 }}>
+                官方原文 ↗
+              </a>
+            )}
+          </div>
+          <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small" bordered items={[
+            { key: 'full', label: '指数全称', children: m.index_full_name ?? '—', span: 2 },
+            { key: 'pub', label: '发布机构', children: m.publisher ?? '—' },
+            { key: 'base', label: '基日', children: m.base_date ?? '—' },
+            { key: 'bp', label: '基点', children: m.base_point ?? '—' },
+            { key: 'pd', label: '发布日期', children: m.publish_date ?? '—' },
+            { key: 'rb', label: '调样频率', children: m.rebalance_freq ?? '—' },
+            { key: 'cn', label: '成分数量', children: m.cons_number != null ? `${m.cons_number} 只` : '—' },
+          ]} />
+          {m.methodology && (
+            <div style={{ marginTop: 12, fontSize: 13, color: '#334155', lineHeight: 1.9, background: '#f8fafc', borderRadius: 10, padding: '12px 14px', whiteSpace: 'pre-wrap' }}>
+              {m.methodology}
+            </div>
+          )}
         </div>
       )}
 
@@ -210,32 +243,6 @@ export default function IndexDetailPage() {
           <YearlyRiskCard data={d.performance} />
         </Col>
       </Row>
-
-      {/* ===== 编制方案 ===== */}
-      <div className="card card-pad" style={{ marginBottom: 16 }}>
-        <div className="section-title">
-          <FileTextOutlined /> 指数编制方案
-          {m.methodology_url && (
-            <a href={m.methodology_url} target="_blank" rel="noreferrer" style={{ fontSize: 13, fontWeight: 400 }}>
-              官方原文 ↗
-            </a>
-          )}
-        </div>
-        <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small" bordered items={[
-          { key: 'full', label: '指数全称', children: m.index_full_name ?? '—', span: 2 },
-          { key: 'pub', label: '发布机构', children: m.publisher ?? '—' },
-          { key: 'base', label: '基日', children: m.base_date ?? '—' },
-          { key: 'bp', label: '基点', children: m.base_point ?? '—' },
-          { key: 'pd', label: '发布日期', children: m.publish_date ?? '—' },
-          { key: 'rb', label: '调样频率', children: m.rebalance_freq ?? '—' },
-          { key: 'cn', label: '成分数量', children: m.cons_number != null ? `${m.cons_number} 只` : '—' },
-        ]} />
-        {m.methodology && (
-          <div style={{ marginTop: 12, fontSize: 13, color: '#334155', lineHeight: 1.9, background: '#f8fafc', borderRadius: 10, padding: '12px 14px', whiteSpace: 'pre-wrap' }}>
-            {m.methodology}
-          </div>
-        )}
-      </div>
 
       {/* ===== 关联 ETF ===== */}
       <div className="card card-pad">
