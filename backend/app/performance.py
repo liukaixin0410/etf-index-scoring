@@ -148,9 +148,11 @@ def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
     - max_drawdown：年内“先峰后谷”的最大跌幅（≤0），基于日收盘价；
       mdd_peak_date/mdd_trough_date 为峰、谷收盘实际出现的交易日；
       全年未下跌（mdd=0）时两个日期为 None；
-    - range_gain：(年内最高收盘 − 年内最低收盘) / 年内最低收盘（≥0，不分先后）；
-      range_low_date/range_high_date 为最低、最高收盘实际出现的交易日
-      （两者时间先后不固定，前端不得据此假设涨跌顺序）。
+    - range_gain：年内“先低后高”的最大可实现涨幅（≥0），即任一时点收盘
+      相对此前（含当日）最低收盘的最大涨幅；有正涨幅时低点日期必然早于
+      高点日期，保证该区间在时间上真实可实现。
+      range_low_date/range_high_date 为该次上涨实际配对的低点日、高点日。
+      全年单边下跌、从未出现正涨幅时 range_gain=0 且两个日期为 None。
     极值并列时取最早出现的交易日。
     """
     by_year: dict = {}
@@ -175,13 +177,20 @@ def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
                 mdd = dd
                 trough_date = d
                 mdd_peak_date = peak_date
-        lo, lo_date = series[0][1], series[0][0]
-        hi, hi_date = series[0][1], series[0][0]
-        for d, c in series[1:]:
-            if c < lo:
-                lo, lo_date = c, d
-            if c > hi:
-                hi, hi_date = c, d
+        # 区间涨幅：只允许“先低后高”。滚动跟踪截至当日的最低收盘，
+        # 记录当日相对该低点的最大涨幅；配对日期随涨幅快照锁定。
+        run_min, run_min_date = series[0][1], series[0][0]
+        range_gain = 0.0
+        range_low_date = None
+        range_high_date = None
+        for d, c in series:
+            if c < run_min:
+                run_min, run_min_date = c, d
+            gain = c / run_min - 1.0
+            if gain > range_gain:
+                range_gain = gain
+                range_low_date = run_min_date
+                range_high_date = d
         # 年度涨跌幅基准：优先上一年最后收盘；首年退化为当年首个收盘
         base = prev_year_last if prev_year_last else series[0][1]
         last_close = series[-1][1]
@@ -190,12 +199,12 @@ def _yearly_breakdown(rows: Sequence[Tuple[date, float]]) -> dict:
         out[y] = {
             "year_return": round(year_return, 4) if year_return is not None else None,
             "max_drawdown": round(mdd, 4),
-            "range_gain": round(hi / lo - 1.0, 4),
+            "range_gain": round(range_gain, 4),
             "samples": len(series),
             "mdd_peak_date": mdd_peak_date.isoformat() if has_drawdown else None,
             "mdd_trough_date": trough_date.isoformat() if has_drawdown else None,
-            "range_low_date": lo_date.isoformat(),
-            "range_high_date": hi_date.isoformat(),
+            "range_low_date": range_low_date.isoformat() if range_low_date else None,
+            "range_high_date": range_high_date.isoformat() if range_high_date else None,
         }
         prev_year_last = last_close
     return out

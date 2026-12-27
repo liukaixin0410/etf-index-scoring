@@ -400,10 +400,16 @@ def test_yearly_extreme_dates():
     from datetime import date
     from app.performance import _yearly_breakdown, yearly_risk_stats
 
+    # 2023：全年单边下跌，没有可实现的上涨区间（区间涨幅=0，日期置空）。
     # 2024：3 月见顶 120 → 9 月谷底 90 → 12 月创新高 130。
     # 最深回撤的峰必须锁定在 3 月，不能被 12 月的新高覆盖（峰谷日期需配对）。
-    # 2026：先涨到 120（3/10 峰、年内最高），再跌到 90（9/20 谷、年内最低），年末 110
+    # 2026：先涨到 120（3/10 峰、年内最高），再跌到 90（9/20 谷、年内最低），
+    # 年末反弹至 110。区间涨幅只认先低后高：9/20 低点 → 12/25 高点（22.22%），
+    # 不能用时间倒挂的 90→120（3/10 高点出现在低点之前）。
     rows = [
+        (date(2023, 1, 3), 100.0),
+        (date(2023, 6, 1), 80.0),
+        (date(2023, 12, 29), 70.0),
         (date(2024, 1, 2), 100.0),
         (date(2024, 3, 10), 120.0),
         (date(2024, 9, 13), 90.0),
@@ -417,20 +423,28 @@ def test_yearly_extreme_dates():
     ]
     yb = _yearly_breakdown(rows)
 
+    # 单边下跌年：区间涨幅为 0 且不返回配对日期
+    y23 = yb[2023]
+    assert y23["max_drawdown"] == pytest.approx(-0.3, abs=1e-4)
+    assert y23["range_gain"] == 0.0
+    assert y23["range_low_date"] is None
+    assert y23["range_high_date"] is None
+
     y24 = yb[2024]
     assert y24["max_drawdown"] == pytest.approx(-0.25, abs=1e-4)
     assert y24["mdd_peak_date"] == "2024-03-10"
     assert y24["mdd_trough_date"] == "2024-09-13"
     assert y24["range_low_date"] == "2024-09-13"
     assert y24["range_high_date"] == "2024-12-31"
+    assert y24["range_gain"] == pytest.approx(130 / 90 - 1, abs=1e-4)
 
     y26 = yb[2026]
     assert y26["max_drawdown"] == pytest.approx(-0.25, abs=1e-4)
     assert y26["mdd_peak_date"] == "2026-03-10"
     assert y26["mdd_trough_date"] == "2026-09-20"
     assert y26["range_low_date"] == "2026-09-20"
-    assert y26["range_high_date"] == "2026-03-10"
-    assert y26["range_gain"] == pytest.approx(120 / 90 - 1, abs=1e-4)
+    assert y26["range_high_date"] == "2026-12-25"
+    assert y26["range_gain"] == pytest.approx(110 / 90 - 1, abs=1e-4)
 
     # 全年单边上涨：回撤为 0，回撤区间日期置空；区间涨幅日期仍返回
     y25 = yb[2025]
@@ -445,5 +459,5 @@ def test_yearly_extreme_dates():
     assert stats[2026]["mdd_peak_date"] == "2026-03-10"
     assert stats[2026]["mdd_trough_date"] == "2026-09-20"
     assert stats[2026]["range_low_date"] == "2026-09-20"
-    assert stats[2026]["range_high_date"] == "2026-03-10"
+    assert stats[2026]["range_high_date"] == "2026-12-25"
     assert stats[2025]["mdd_peak_date"] is None

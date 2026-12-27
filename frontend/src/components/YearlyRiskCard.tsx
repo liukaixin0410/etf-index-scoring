@@ -54,7 +54,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
         </div>
       ) },
     { title: (
-        <Tooltip title="(年内最高收盘价 − 年内最低收盘价) / 年内最低收盘价，不区分高低点先后。数值下方为最低收盘日与最高收盘日（实际出现的交易日，显示月-日），两者时间先后可能相反">
+        <Tooltip title="年内「先出现低点、再涨到高点」的最大可实现涨幅：任一时点收盘相对此前最低收盘的最大涨幅，低点日期一定早于高点日期。数值下方为该区间的低点日→高点日（实际出现的交易日，显示月-日）；全年单边下跌、没有上涨区间时为 0 且不显示日期">
           <span style={{ borderBottom: '1px dashed #cbd5e1', cursor: 'help' }}>年内最大区间涨幅</span>
         </Tooltip>
       ),
@@ -64,7 +64,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
         <div>
           <b className="num-nowrap" style={{ color: retColor(v) }}>{fmtAnnualized(v)}</b>
           {r.range_low_date && r.range_high_date && (
-            <DateLine>低 {md(r.range_low_date)} · 高 {md(r.range_high_date)}</DateLine>
+            <DateLine>低 {md(r.range_low_date)} → 高 {md(r.range_high_date)}</DateLine>
           )}
         </div>
       ) },
@@ -85,7 +85,7 @@ export function YearlyRiskCard({ data }: { data: Performance | null }) {
         按自然年统计，最近一年为年初至今（YTD，非完整年度）；
         年度涨跌幅为上年末收盘至本年末收盘（YTD 为最新收盘），
         最大回撤为年内峰值到之后谷值的最大跌幅（下方「峰→谷」为两个极值的实际交易日），
-        区间涨幅为(年内最高−年内最低)/最低（下方「低·高」为最低、最高收盘的实际交易日，先后可能相反）。
+        区间涨幅为年内低点到之后高点的最大可实现涨幅（下方「低→高」为该区间两个实际交易日，低点必在高点之前；全年没有上涨区间时为 0、不显示日期）。
         上方「历史回测」的近 N 年从 N 年前那一年 1 月首个交易日起算（含今年），
         与本表以上一年末收盘为起点的自然年口径相差第一个交易日，不能直接连乘对齐；
         年化按 N 年复利开方，也不是各年度涨跌幅直接相加。
