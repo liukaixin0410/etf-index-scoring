@@ -68,8 +68,8 @@ export function fmtPrice(v: number | null | undefined): string {
   return v < 1 ? v.toFixed(3) : v.toFixed(2)
 }
 
-// 历史分位（0-100）
-export function fmtPctile(v: number | null | undefined, digits = 0): string {
+// 历史分位（0-100）；保留 1 位小数，避免 99.7% 被取整显示成 100%（看起来像恰好等于历史极值）
+export function fmtPctile(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined) return '—'
   return `${v.toFixed(digits)}%`
 }
